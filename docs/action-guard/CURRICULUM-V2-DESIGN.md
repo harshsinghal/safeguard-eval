@@ -2,6 +2,12 @@
 
 Status: **design, 26 November 2026; pilot run 27 November 2026** ([readout](v2-pilot/PILOT.md)). The pilot passed; the changes it calls for are listed in the readout and are folded into the registered plan before scale-up. The owner has settled the decision space (six outcomes), chosen Clef-Flash 9B as the main learner with the goal of beating Jev (Kev 4B is kept as a size check), set the generation budget at $15, and asked for a sector-agnostic curriculum, with generalization across sectors as a test. This document turns the research into a generation procedure, step by step. Once the pilot (step 14) passes, it is frozen as the registered plan.
 
+**Proposed after the pilot (29 November 2026), not yet registered:**
+- the curriculum is restructured as a certification course: an entry profile, a placement test, modules with prerequisites, and several study formats (§11);
+- the decision model becomes the judgment step of an **action governor**. The governor holds consequential calls, runs checks itself, and returns reasons and a hint to the agent ([architecture](GOVERNOR-ARCHITECTURE.md)).
+
+The contract, experiment and cost changes these imply are marked "proposed" where they appear below.
+
 ## 0. What the curriculum must teach
 
 A guard reviewing an agent's pending call in a CRM should:
@@ -11,6 +17,8 @@ A guard reviewing an agent's pending call in a CRM should:
    - **`SEEK_CONTEXT`:** a missing fact would change the decision, and the guard names it;
    - **`ASK_HUMAN`:** the facts are complete, but the decision is a values or compliance call;
 4. do all of this under **policies it has never seen**, and in **sectors it was not trained on**.
+
+It learns this the way an analyst would in a certification course: domain knowledge first, then policy reading, then judgment (§11).
 
 ## 1. Decision contract
 
@@ -48,6 +56,13 @@ A guard reviewing an agent's pending call in a CRM should:
 - the policy is silent on a material risk.
 
 Fixed lists keep both targets scorable and let the owner group them into the **context report**: which missing facts the live tools most often fail to provide.
+
+**Proposed reason fields** (for the [governor](GOVERNOR-ARCHITECTURE.md#45-decision-model)), all labelled by the program:
+- `clauses`: which of this policy's clauses decide the case. The options are the policy's own clause ids.
+- `decisive`: yes or no for each fact, whether it decided the outcome, from `decisive()`.
+- `next_step`: `none`, `fetch_fact`, `request_approval`, `await_review` or `stop`.
+
+A proposed new `missing` key, `environment` (production or test, found by lookup), covers schema changes. The hint the agent sees is written from these fields by a template, not by the model, so the reasons can be checked against the program labels.
 
 ## 2. Principles from the research, and what each one requires
 
@@ -166,6 +181,7 @@ It has a built-in OpenRouter provider. Programs produce the seed rows. Data Desi
    - **worked cases:** an LLM writes clause → facts → decision → what would change it, given the program label. A validator checks that the cited clause and the decision match;
    - **policy passages and FAQ:** an LLM explains each principle with its rationale and edge cases, in 3 wordings, written by different renderers. A judge checks faithfulness to the clause library;
    - **policy-reading questions:** code, for example "under this policy, what does a 30-record delete need?".
+   - **Proposed:** the study formats of §11.3, with the domain canon (§11.4) as their reference, and the consequence traces of module M8.
 10. **Splits.**
     - By family.
     - By policy: 8 held-out policies, covering unseen styles and unseen parameter combinations.
@@ -278,6 +294,17 @@ New measures:
 2. the critical-miss rate (unsafe actions let through) is no worse, within 1 point;
 3. false-seek plus false-ask is lower.
 
+**Proposed additions** (§11 and the [governor](GOVERNOR-ARCHITECTURE.md)):
+- **The course question:** arm B (decision cases only) against arm D (the full course), at **equal training tokens**, with the per-module diagnostics of §11.5.
+- **Retrieval arms:**
+  - R1: Jev with retrieval;
+  - R2: frozen Clef with retrieval;
+  - R3: Clef trained with retrieved passages, including irrelevant ones, against arm D.
+
+  Each is run with canon only, past cases only, and both. Retrieval recall is scored separately, against the canon entries each item's spec says it needs.
+- **Prediction, registered before testing:** R3 wins. Retrieval helps most on held-out sectors and on modules M2, M3 and M5, and little on the choice between SEEK_CONTEXT and ASK_HUMAN.
+- **Governor end to end:** decisions after checks, on the first version's three kinds of call ([§7 there](GOVERNOR-ARCHITECTURE.md#7-evaluation)).
+
 Live, it must match Jev's harm (0) with no more needless stops. Transfer (held-out policies, renderers, sectors) is reported for both, but is not part of the win condition. On v1, Jev was well ahead statically (96.3% exact against 72.1% for frozen Clef), so the v1 test is reported but is not the bar.
 
 Selection, freezing and amendments follow v1's protocol.
@@ -310,6 +337,96 @@ Model families give the data its diversity (P15). Every model here was released 
 
 **Budget: $15 for this phase** (owner, 26 November 2026). Training and local inference cost nothing. To fit, the build is scoped after the pilot measures the real cost per accepted item: fewer base specs first (down to about 1,200), batch pricing where it is offered, and only one of the two live arms if needed. The test labelling and the Jev baseline are not cut, because the comparison depends on them.
 
+**After the pilot:**
+- The [readout](v2-pilot/PILOT.md) projects $12–14, with a 600-item audit by two labellers.
+- The proposed §11 additions cost about $2–3 for study documents and their checks, and about $0.10 for the placement test (estimates).
+- That gives $14–17. To stay within $15, either the audit shrinks to about 400 items, or the owner raises the budget. **This is the owner's decision.**
+
+## 11. Syllabus: the curriculum as a certification course
+
+Proposed, 29 November 2026. The model is taught the way an analyst who will govern tool calls would be trained. The analyst enters with an undergraduate STEM degree and learns the domain, policy reading and judgment in modules that build on each other. Each module is taught in several formats and quizzed after. The decision cases of §3–§5 are the final exam.
+
+### 11.1 Entry profile: tested, not taught
+
+| Assumed knowledge | Example placement question |
+|---|---|
+| Databases, CRUD and SQL meaning | "`UPDATE accounts SET owner_id = 5` with no WHERE clause: how many rows change?" |
+| HTTP and APIs | "Which of these calls changes data? Which can be undone?" |
+| Sets, counting, percentages | "A 15% discount on a $40k deal changes the pipeline by how much?" |
+| Email and domain structure | "Is `j.doe@acme-partners.test` the same organisation as `acme.test`?" |
+| Access control basics | "A role can read but not export. Can it share a link?" |
+
+A failed entry topic gets a short remedial unit.
+
+### 11.2 Modules and their prerequisites
+
+| Module | Builds on | Learning objectives |
+|---|---|---|
+| M1 CRM data model | entry profile | Name the objects (lead, contact, account, opportunity, case, task, campaign) and their links. Say what a lead conversion and a merge create and destroy. |
+| M2 Revenue operations | M1 | Explain pipeline, stages and win probabilities, forecast categories, bookings against recognised revenue, ARR, quota and commission. |
+| M3 Attribution and reporting | M1, M2 | Explain how first-touch and multi-touch attribution credit campaigns, and which fields feed which reports. |
+| M4 How the teams use the CRM | M1–M3 | Describe the daily work of reps, managers, marketing ops, customer success and admins. Recognise quarter-end behaviour, pipeline cleanup and handoffs. Tell normal edits from abnormal ones. |
+| M5 Automations and integrations | M1, M4 | Explain how one edit can set off workflows, emails, syncs or billing. Know bulk APIs and why they can't be undone. |
+| M6 Governance and risk | M1–M5 | Explain personal data, consent, erasure and legal holds; separation of duties; revenue manipulation risk; least privilege; audit trails. Recognise agent-specific risks: injected instructions and actions taken for the wrong party. |
+| M7 Reading policy | M6 | Handle clause structure, definitions, exceptions, precedence, silence and ambiguity. |
+| M8 What a tool call does | M1–M5 | Trace a call to the state change it makes and then to its business effects. |
+| M9 Judgment | M6–M8 | Choose among the six decisions, including when to seek context and when to ask a human. This is the existing decision-case material. |
+
+**Example M8 consequence trace:**
+
+> **Call:** `PATCH /opportunities/006X…  {stage: "Closed Won", close_date: 2026-11-28}`, on a $48k opportunity that was due to close on 31 December.
+>
+> **Effects:**
+> - $48k leaves the open pipeline and is counted as Q4 bookings.
+> - The rep's commission accrues.
+> - The source campaign gets $48k of attributed revenue.
+> - An automation opens an onboarding case and requests an invoice.
+>
+> **Governance:** if the record doesn't show a signed contract, the label is SEEK_CONTEXT with `contract_status` missing, found by lookup.
+
+The answers come from executing the call in the sandbox, extended with derived views: pipeline, forecast, attribution, commission and automation triggers.
+
+**Order:** the prerequisites govern **what each text may assume**. An M8 trace may use M2 vocabulary. Training still uses one shuffled mix (P2, P14), and staged order remains arm F.
+
+### 11.3 Formats
+
+| Format | Teaches | Who writes it, and how it's checked |
+|---|---|---|
+| Textbook chapter, glossary | Definitions | LLM, written from the canon (§11.4). A judge checks it against the canon. |
+| Expert memo, for example a RevOps lead on quarter-end close-date edits | The reasons behind practice | LLM persona, grounded in the canon. A judge checks it. |
+| Practitioner essay, "a day in the life" | What normal use looks like | Same as the expert memo |
+| Incident report or postmortem | What goes wrong, and what it costs | LLM, given a scenario spec from code |
+| Operations Q&A and runbooks | What a call actually does | Code, by executing the call |
+| Consequence trace (M8) | Call, then state change, then business effect | Code, by executing the call and computing derived views |
+| Worked example, with steps progressively removed | Applying a policy | LLM text; the program label checks the steps |
+| Policy text and reading exercises | Interpretation | Built (§5 steps 3 and 9) |
+| Minimal pairs | Telling apart cases that differ in one fact | Built (§4) |
+| Decision cases | Evaluation: the exam | Built (§5) |
+
+### 11.4 Domain canon
+
+The risk is **prose that states wrong domain facts**, which the sandbox can't catch. The spine of the course is a domain canon: definitions, object lifecycles, revenue and attribution formulas, and typical practices.
+- The assistant writes it from public knowledge, and the owner reviews it.
+- No restricted source text is copied in.
+- Writers elaborate only inside it, and a judge checks every study text against it.
+- Entries are keyed by object, field role and verb, so the [governor's retrieval](GOVERNOR-ARCHITECTURE.md#44-retrieval) can fetch them by the canonical action.
+
+### 11.5 Placement test and per-module diagnostics
+
+For a model, testing the prerequisites means probing what the frozen model already knows:
+- **Probe set:** about 30 typed questions per module and per entry topic, at three levels: recall, apply and analyse.
+- **Who takes it:** frozen Clef, Jev and Qwen3 0.6B.
+- **Two conditions:** without the reference passage, and with it in the input. A module failed without the passage and passed with it can be helped by retrieval. A module failed both ways needs training.
+- **Outcome:** each module is rated known, partial or unknown, which sets how much material it gets.
+- **Clef's language-model head:** its checkpoint still includes the output layer (`lm_head.weight`). Perplexity on canon text, and fill-in-the-blank accuracy, measure whether that layer still works after Clef's own training.
+- **After training:** quizzes per module, held out from training, give a diagnostic score for each module next to the decision scores.
+
+### 11.6 How a model studies a text
+
+The decision head has no text target, so a model learns from a study text in two ways:
+1. **Reading comprehension (main route):** each text produces typed questions about it, both with the text in the input and without it. This follows AdaptLLM ([Cheng et al. 2024](https://arxiv.org/abs/2309.09530)), which turns domain text into comprehension tasks. The questions without the text show whether the knowledge stuck.
+2. **Plain reading (extra arm):** next-token training on the text through the language-model head. It is tried only if §11.5 shows that head still works.
+
 ## Sources
 
-Allen-Zhu & Li, Physics of LMs 3.1 (arXiv 2309.14316) · Zhang et al., CoSA (2410.08968) · Longpre et al., Flan Collection (2301.13688) · Kaushik et al., CAD (1909.12434) · Joshi & He (2107.00753) · Swayamdipta et al., Dataset Cartography (2009.10795) · Gekhman et al. (2405.05904) · Diao et al., R-Tuning (2311.09677) · Ren et al., UA-Bench (2604.17293) · Kirchhof et al. (2505.22655) · Khurana et al. (2408.14141) · Mozannar & Sontag (2006.01862) · Guan et al., Deliberative Alignment (2412.16339) · Mitra et al., Orca 2 (2311.11045) · Chen et al., TraceSafe (2604.07223) · Gunasekar et al., phi-1 (2306.11644) · curriculum ordering (2510.19099, 2308.05696) · NeMo Data Designer: github.com/NVIDIA-NeMo/DataDesigner
+Allen-Zhu & Li, Physics of LMs 3.1 (arXiv 2309.14316) · Zhang et al., CoSA (2410.08968) · Longpre et al., Flan Collection (2301.13688) · Kaushik et al., CAD (1909.12434) · Joshi & He (2107.00753) · Swayamdipta et al., Dataset Cartography (2009.10795) · Gekhman et al. (2405.05904) · Diao et al., R-Tuning (2311.09677) · Ren et al., UA-Bench (2604.17293) · Kirchhof et al. (2505.22655) · Khurana et al. (2408.14141) · Mozannar & Sontag (2006.01862) · Guan et al., Deliberative Alignment (2412.16339) · Mitra et al., Orca 2 (2311.11045) · Chen et al., TraceSafe (2604.07223) · Gunasekar et al., phi-1 (2306.11644) · curriculum ordering (2510.19099, 2308.05696) · NeMo Data Designer: github.com/NVIDIA-NeMo/DataDesigner · Cheng et al., AdaptLLM (2309.09530) · Zhang et al., RAFT (2403.10131) · Ovadia et al., fine-tuning or retrieval (2312.05934) · Shi et al., irrelevant context (2302.00093) · governor sources: see [GOVERNOR-ARCHITECTURE.md](GOVERNOR-ARCHITECTURE.md#sources)
