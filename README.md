@@ -20,6 +20,8 @@ The work started with harmful-request and hate-speech classification. It then mo
 
 **The practical conclusion:** policy authoring and AI engineering are one discipline. Version the policy together with the model, adapter and cutoff that interpret it. Tune on development data, select on validation, and measure once on held-out cases that reflect the rules you actually intend.
 
+**Local reproduction complete:** [Shieldstral on a moderately loaded RTX 5090 (Qwen deferred)](published_runs/2026-11-04-local-5090/README.md).
+
 ## Experiment map
 
 The research has a **benchmark core**, three **levers** that can improve a moderation system, an expansion into **security and agent tasks**, and a **deployment** track. These now feed the enterprise guard work in review. Boxes are groups of studies; numbers refer to entries in the [study index](#study-index).
