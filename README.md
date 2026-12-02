@@ -20,6 +20,8 @@ The work started with harmful-request and hate-speech classification. It then mo
 
 **The practical conclusion:** policy authoring and AI engineering are one discipline. Version the policy together with the model, adapter and cutoff that interpret it. Tune on development data, select on validation, and measure once on held-out cases that reflect the rules you actually intend.
 
+**Benchmark foundation:** [Enterprise Moderation Suite candidate](docs/enterprise-benchmark/README.md) — 983 fixed evaluation cases, 192 calibration cases, 14 tasks, semantic coverage and versioned enterprise/equal-task scoring. Runtime and quantization sweeps have not started.
+
 ## Experiment map
 
 The research has a **benchmark core**, three **levers** that can improve a moderation system, an expansion into **security and agent tasks**, and a **deployment** track. These now feed the enterprise guard work in review. Boxes are groups of studies; numbers refer to entries in the [study index](#study-index).
