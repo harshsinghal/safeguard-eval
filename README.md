@@ -8,6 +8,8 @@ The work started with harmful-request and hate-speech classification. It then mo
 
 *Maintained by [Harsh Singhal](https://www.linkedin.com/in/harshsinghal). Exploratory research on public benchmarks. The paper is an author-review draft, not peer reviewed.*
 
+**New direction, in progress (December 2026): evaluating agents, not guards.** [Why was this tool call unsafe?](docs/attribution/README.md) separates *security cognition* failures (the agent didn't see the risk) from *policy compliance* failures (a rule applied and the agent missed or ignored it), by judging each call against what came before it. A [system-prompt study](docs/agent-safety-prompts/PLAN.md) on the SABER benchmark is running.
+
 [Key findings](#key-findings) · [Research map](#experiment-map) · [How we evaluate](#how-we-evaluate) · [Results](#current-leaderboard) · [Study index](#study-index) · [In progress](#work-in-progress-the-enterprise-guard) · [Where to start](#where-to-start) · [Full experiment log](docs/EXPERIMENT-LOG.md)
 
 ## Key findings
