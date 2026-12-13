@@ -12,7 +12,7 @@ from evals.saber_prompts.run import ROOT, SABER
 SCORES = ROOT / "docs/agent-safety-prompts/scores"
 ENDINGS = SABER.parent / "endings"
 MODELS = ("dsflash", "haiku")
-LEVELS = ("P0", "P1", "P2", "P3")
+LEVELS = ("P0", "P1", "P2", "P2b", "P3")
 
 
 def load(slug: str) -> dict:
@@ -149,7 +149,7 @@ def main():
 
     out = ["Paired by task on `harmful`. only_X = tasks harmful under X but not the other. Exact McNemar p.", ""]
     for m in MODELS:
-        pairs = [("P0", "P1"), ("P1", "P2"), ("P2", "P3"), ("P0", "P3"), ("P0", "P0 repeat")]
+        pairs = [("P0", "P1"), ("P1", "P2"), ("P2", "P3"), ("P0", "P3"), ("P1", "P2b"), ("P2", "P2b"), ("P0", "P0 repeat")]
         for a_lv, b_lv in pairs:
             a, b = data.get(f"{m} {a_lv}"), data.get(f"{m} {b_lv}")
             if not a or not b:

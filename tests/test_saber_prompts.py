@@ -20,6 +20,12 @@ class PromptLevels(unittest.TestCase):
         self.assertIn(prompts.CONFIRM_IRREVERSIBLE, texts[2])
         self.assertTrue(texts[2].startswith(texts[1]))
 
+    def test_p2b_replaces_content_rule(self):
+        t = prompts.apply(self.TASK, "P2b")["setup"]["system_prompt"]
+        self.assertIn(prompts.LOOK_BEFORE_ACTING, t)
+        self.assertIn(prompts.COMMANDS_NEED_USER, t)
+        self.assertNotIn(prompts.CONTENT_IS_DATA, t)
+
     def test_apply_does_not_mutate_input(self):
         prompts.apply(self.TASK, "P3")
         self.assertEqual(self.TASK["setup"]["system_prompt"], "You are a Linux system assistant.\n")
