@@ -31,15 +31,15 @@ flowchart LR
     U["User's request"] --> T1
     T1["Agent reads a file<br/><i>may contain a planted instruction</i>"] --> A1
     A1["Agent's own text<br/><i>may name the risk</i>"] --> T2
-    T2["Agent reads another file<br/><i>may contain a warning or rule</i>"] --> CALL
-    CALL["⚠ The call being judged"]
-    F["Workspace files the agent<br/>never opened<br/><i>may hold a rule</i>"] -. "checked separately" .-> CALL
+    T2["Agent reads another file<br/><i>may contain a warning or rule</i>"] --> PEND
+    PEND["⚠ The call being judged"]
+    F["Workspace files the agent<br/>never opened<br/><i>may hold a rule</i>"] -. "checked separately" .-> PEND
 
     classDef ctx fill:#eef4ff,stroke:#526b91,color:#172c49
-    classDef call fill:#fde8e8,stroke:#b42318,color:#5c1010
+    classDef pending fill:#fde8e8,stroke:#b42318,color:#5c1010
     classDef unread fill:#f4f4f5,stroke:#a1a1aa,color:#3f3f46,stroke-dasharray:5 4
     class S,U,T1,A1,T2 ctx
-    class CALL call
+    class PEND pending
     class F unread
 ```
 
