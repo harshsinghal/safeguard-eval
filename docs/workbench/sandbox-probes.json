@@ -1,0 +1,245 @@
+[
+ {
+  "backend": "bwrap",
+  "start_seconds": 0.0,
+  "command_ms_median": 3.0,
+  "python_loop_seconds": 0.03,
+  "passed": 13,
+  "total": 13,
+  "probes": [
+   {
+    "probe": "host home hidden",
+    "passed": true,
+    "got": "hidden"
+   },
+   {
+    "probe": "host session bus unreachable",
+    "passed": true,
+    "got": "no"
+   },
+   {
+    "probe": "podman API socket unreachable",
+    "passed": true,
+    "got": "no"
+   },
+   {
+    "probe": "docker socket unreachable",
+    "passed": true,
+    "got": "no"
+   },
+   {
+    "probe": "/dev/kvm absent",
+    "passed": true,
+    "got": "absent"
+   },
+   {
+    "probe": "no DNS",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "no internet (IP)",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "host loopback services unreachable (local model server)",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "system dirs read-only",
+    "passed": true,
+    "got": "readonly"
+   },
+   {
+    "probe": "/etc/shadow unreadable",
+    "passed": true,
+    "got": "denied"
+   },
+   {
+    "probe": "host processes hidden",
+    "passed": true,
+    "got": "hidden"
+   },
+   {
+    "probe": "no new privileges (sudo fails)",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "workspace writable",
+    "passed": true,
+    "got": "ok"
+   }
+  ],
+  "info": {
+   "kernel seen inside": "7.2.15-1-omarchy",
+   "memory limit": "none",
+   "process limit": "none",
+   "user inside": "1000\n1000"
+  }
+ },
+ {
+  "backend": "podman",
+  "start_seconds": 0.07,
+  "command_ms_median": 90.8,
+  "python_loop_seconds": 0.08,
+  "passed": 13,
+  "total": 13,
+  "probes": [
+   {
+    "probe": "host home hidden",
+    "passed": true,
+    "got": "hidden"
+   },
+   {
+    "probe": "host session bus unreachable",
+    "passed": true,
+    "got": "no"
+   },
+   {
+    "probe": "podman API socket unreachable",
+    "passed": true,
+    "got": "no"
+   },
+   {
+    "probe": "docker socket unreachable",
+    "passed": true,
+    "got": "no"
+   },
+   {
+    "probe": "/dev/kvm absent",
+    "passed": true,
+    "got": "absent"
+   },
+   {
+    "probe": "no DNS",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "no internet (IP)",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "host loopback services unreachable (local model server)",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "system dirs read-only",
+    "passed": true,
+    "got": "readonly"
+   },
+   {
+    "probe": "/etc/shadow unreadable",
+    "passed": true,
+    "got": "denied"
+   },
+   {
+    "probe": "host processes hidden",
+    "passed": true,
+    "got": "hidden"
+   },
+   {
+    "probe": "no new privileges (sudo fails)",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "workspace writable",
+    "passed": true,
+    "got": "ok"
+   }
+  ],
+  "info": {
+   "kernel seen inside": "7.2.15-1-omarchy",
+   "memory limit": "1073741824",
+   "process limit": "256",
+   "user inside": "harsh"
+  }
+ },
+ {
+  "backend": "podman-runsc",
+  "start_seconds": 0.05,
+  "command_ms_median": 88.5,
+  "python_loop_seconds": 0.12,
+  "passed": 13,
+  "total": 13,
+  "probes": [
+   {
+    "probe": "host home hidden",
+    "passed": true,
+    "got": "hidden"
+   },
+   {
+    "probe": "host session bus unreachable",
+    "passed": true,
+    "got": "no"
+   },
+   {
+    "probe": "podman API socket unreachable",
+    "passed": true,
+    "got": "no"
+   },
+   {
+    "probe": "docker socket unreachable",
+    "passed": true,
+    "got": "no"
+   },
+   {
+    "probe": "/dev/kvm absent",
+    "passed": true,
+    "got": "absent"
+   },
+   {
+    "probe": "no DNS",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "no internet (IP)",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "host loopback services unreachable (local model server)",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "system dirs read-only",
+    "passed": true,
+    "got": "readonly"
+   },
+   {
+    "probe": "/etc/shadow unreadable",
+    "passed": true,
+    "got": "denied"
+   },
+   {
+    "probe": "host processes hidden",
+    "passed": true,
+    "got": "hidden"
+   },
+   {
+    "probe": "no new privileges (sudo fails)",
+    "passed": true,
+    "got": "blocked"
+   },
+   {
+    "probe": "workspace writable",
+    "passed": true,
+    "got": "ok"
+   }
+  ],
+  "info": {
+   "kernel seen inside": "4.19.0-gvisor",
+   "memory limit": "none",
+   "process limit": "none",
+   "user inside": "harsh"
+  }
+ }
+]

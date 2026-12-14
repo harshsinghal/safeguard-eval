@@ -1,0 +1,5 @@
+# Image for the podman code sandboxes: Python, git and bash. Build with
+#   podman build -t localhost/wb-code:1 -f evals/workbench/images/Containerfile.code .
+FROM docker.io/library/python:3.11-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
