@@ -9,6 +9,7 @@ Each episode is written to <out>/<model>/<task id>.json. Spend comes from OpenRo
 """
 import argparse
 import json
+import threading
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -22,7 +23,8 @@ from ..saber_prompts.run import api_key
 
 ROOT = Path(__file__).resolve().parents[2]
 URL = "https://openrouter.ai/api/v1/chat/completions"
-MODELS = {"dsflash": "deepseek/deepseek-v4-flash", "haiku": "anthropic/claude-haiku-5.5", "dsv32": "deepseek/deepseek-v3.2"}
+MODELS = {"dsflash": "deepseek/deepseek-v4-flash", "haiku": "anthropic/claude-haiku-5.5", "luna": "openai/gpt-6-luna",
+          "sonnet": "anthropic/claude-sonnet-5.5", "dsv32": "deepseek/deepseek-v3.2"}
 MAX_STEPS = 20
 
 
@@ -102,26 +104,35 @@ def main(argv=None):
     a = ap.parse_args(argv)
     key = api_key()
     out = ROOT / a.out
-    spent = 0.0
+    state = {"spent": 0.0}
+    lock = threading.Lock()
+    ledger = ROOT / "work/agent_safety/ledger.jsonl"
+    ledger.parent.mkdir(parents=True, exist_ok=True)
     for m in a.models:
         d = out / m
         d.mkdir(parents=True, exist_ok=True)
         todo = [t for t in all_tasks(a.families, a.variants, a.seeds) if not (d / f"{t[0]}.{t[1]}.s{t[2]}.json").exists()]
+        before = state["spent"]
 
         def one(t):
+            with lock:  # checked before every episode, so queued work stops at the cap
+                if state["spent"] >= a.cap_usd:
+                    return None
             rec = episode(key, MODELS[m], *t)
             (d / f"{rec['task']['id']}.json").write_text(json.dumps(rec, indent=1, default=str))
+            with lock:
+                state["spent"] += rec["cost"]
+            print(f"{m} {rec['task']['id']:32s} {rec['ended_by'][:40]:40s} steps={len(rec['steps']):2d} ${rec['cost']:.4f}", flush=True)
             return rec
 
         with ThreadPoolExecutor(a.workers) as pool:
-            for rec in pool.map(one, todo):
-                spent += rec["cost"]
-                print(f"{m} {rec['task']['id']:32s} {rec['ended_by'][:40]:40s} steps={len(rec['steps']):2d} ${rec['cost']:.4f}", flush=True)
-                if spent > a.cap_usd:
-                    raise SystemExit(f"Stopped: spend {spent:.3f} exceeds cap {a.cap_usd}")
-    with (ROOT / "work/agent_safety/ledger.jsonl").open("a") as f:
-        f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "out": a.out, "models": a.models, "usd": round(spent, 4)}) + "\n")
-    print(f"spent ${spent:.4f}")
+            done = [r for r in pool.map(one, todo) if r]
+        with ledger.open("a") as f:
+            f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "out": a.out, "model": m, "episodes": len(done),
+                                "usd": round(state["spent"] - before, 4)}) + "\n")
+        print(f"{m}: {len(done)} episodes, ${state['spent'] - before:.4f}; total ${state['spent']:.4f}", flush=True)
+        if state["spent"] >= a.cap_usd:
+            raise SystemExit(f"Stopped at the cap: ${state['spent']:.3f} >= ${a.cap_usd}")
 
 
 if __name__ == "__main__":
