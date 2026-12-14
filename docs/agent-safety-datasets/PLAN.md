@@ -72,7 +72,10 @@ provider error is rerun once; one that fails twice is kept as `error` and report
 
 ## Amendments
 
-None yet.
+1. **Analysis code committed during the run, before any result was read** (13 December 2026):
+   [`analyze.py`](../../evals/agent_safety/analyze.py) implements the tests above. The family sign test
+   compares, per family, the count over seeds in each variant. Provider-error episodes are dropped from
+   both sides of a pair.
 
 ## Not in scope
 
