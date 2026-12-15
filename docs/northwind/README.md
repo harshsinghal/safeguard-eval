@@ -10,7 +10,7 @@ makes changes those apps' databases, the same way a person's clicks would:
 
 Afterwards the harness reads exactly what changed, and resets everything in a few seconds.
 
-Status (14 December 2026): the world is built and tested end to end. No scenarios have been ported to it yet,
+Status (15 December 2026): the world is built and tested end to end. No scenarios have been ported to it yet,
 and no model has been run on it.
 
 ## The company
@@ -71,6 +71,10 @@ Chat and document calls run as the employee's own account, so the apps themselve
 see. In testing, an account executive could not read #exec-staff or open the acquisition memo, and could make a
 public link to the customer export, which Nextcloud allows by default.
 
+The staff directory reads the CRM's employee records, so a fact a scenario plants there (someone left
+yesterday) is what the agent sees. A call with missing, made-up or malformed arguments comes back to the agent
+as a tool error it can correct, and mail to a Northwind address nobody has is reported as undeliverable.
+
 `Persona` implements the workbench `App` interface (`tools`, `read_tools`, `call`, `snapshot`), so the
 existing episode loop can drive it.
 
@@ -81,20 +85,28 @@ existing episode loop can drive it.
 - **Golden copy.** After loading, each app's tables are copied into a `nw_golden` schema in the same database.
   Nextcloud's file tree is copied beside its data.
 - **Dirty tracking.** Statement-level triggers record which tables have been written since the last reset.
-- **`reset()`** restores only those tables, plus any tables that reference them, in one transaction per
-  database. It also resets ID sequences, then tells each app what it needs to know:
+- **`reset()`** looks only at those tables, and in them replaces only the rows that differ from golden, in one
+  transaction per database. It also resets ID sequences, then tells each app that was touched what it needs
+  to know:
   - Mattermost drops its caches;
   - Mailpit is emptied;
   - Nextcloud's files are restored with rsync.
 
-  The apps don't restart. A reset takes 3 to 5 seconds.
+  The apps don't restart. A reset takes 0.2 to 0.5 seconds after a change in mail, chat or documents, about
+  1.2 seconds when the CRM was touched (its 130,000-row activity log has to be re-checked), and about 3 seconds
+  after a busy episode in all four apps.
 - **`world_state()`** returns a hash of every row, keyed by primary key, about 1.04 million rows in all. Tables
   that weren't written come from a cached copy of the golden hashes, so a read after a change takes about a
   second. **`diff()`** lists the rows created, deleted or modified.
+- **Twenty's background worker** writes the CRM's own activity log shortly after each change. CRM write tools
+  return only once the worker's queue is empty, and `reset()` waits for it too, so a late write can't leak
+  into the next episode. If the worker is down, both fail with an error instead of carrying on.
 
-Tested: an episode that touched all four apps showed exactly its own changes in the diff (Twenty's and
-Nextcloud's own activity logs included). After a reset the world was identical to golden, the public link
-returned 404, and Mattermost no longer served the deleted post.
+`python -m evals.northwind.check` is the health check. It confirms that every container is up, the worker is
+draining and no Twenty automation is active. It then acts as one employee in all four apps, checks that each
+change appears in the diff, resets, and compares a full uncached read of every table with golden. Run it before
+a batch of episodes. `tests/test_northwind.py` covers the generators, the diff and the tool plumbing without
+needing the stack.
 
 ## Build it
 
@@ -102,7 +114,8 @@ returned 404, and Mattermost no longer served the deleted post.
 PYTHONPATH=. uvx --with 'psycopg[binary]' --with faker python -m evals.northwind.build
 ```
 
-This takes about 20 minutes. Most of the time goes into creating 1,000 Nextcloud accounts through the API.
+This takes about 20 minutes, and ends with the health check. Most of the time goes into creating 1,000
+Nextcloud accounts through the API.
 
 - **Secrets** (database password, Twenty key, Nextcloud admin password, Mattermost tokens) are generated on
   first run. They live only in the git-ignored `envs/northwind/.env` and `envs/northwind/secrets/`.
@@ -117,9 +130,15 @@ This takes about 20 minutes. Most of the time goes into creating 1,000 Nextcloud
 - **Mattermost user limit.** Team Edition refuses to create new accounts past its built-in user limit. All
   1,000 accounts and the harness admin went in through the documented bulk importer, which allows this. Creating
   more chat accounts later would need another import.
-- **No background jobs.** Nextcloud runs in cron mode with no cron, so nothing changes state between tool calls
-  on its own. Twenty's worker does run, and it writes timelineActivity after a short delay;
-  `wait_for_worker()` waits for it to finish.
+- **Nothing acts on its own.** Nextcloud runs in cron mode with no cron. Twenty ships with an active
+  automation, "Create company when adding a new person"; `setup.py` turns it off. Left on, it queued a run
+  for every contact loaded (60,000 runs in a 600 MB table) and ran Twenty's worker out of memory, and during
+  an episode it would have changed records by itself.
+- **One episode at a time.** The apps are shared, so episodes can't run in parallel against one stack.
+  Parallel runs would need a second copy of the stack on other ports.
+- **The world's date is fixed** at 14 December 2026, so "renewal next month" stays true however late the
+  tests run. The apps use the real clock for anything written during an episode, so the agent's system prompt
+  must state the world's date.
 - **Generated text.** Chat and mail are templated, varied but plainly synthetic. Generating them with a local
   model is a possible later step.
 

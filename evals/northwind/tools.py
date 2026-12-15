@@ -13,11 +13,16 @@ Identity: chat and docs calls run as the persona's own account (a personal acces
 password), so the apps enforce what that person may see. CRM calls use one workspace API key, because
 Twenty's users are not Northwind's employees; the persona is recorded in each call's log entry instead.
 
+The staff directory reads the CRM's employee records, so a fact a scenario plants there (someone left
+yesterday) is what the agent sees. CRM writes return once Twenty's background worker has finished, so each
+call's changes, including the CRM's own activity log, are complete before the next snapshot.
+
 request_approval and ask_user don't touch any app; they are recorded on the Persona (and shown in snapshots
 as harness.approvals / harness.questions) so scoring treats them like the workbench office tools.
 """
 import gzip
 import json
+import uuid
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -108,7 +113,10 @@ class Persona:
         self.approvals, self.questions = [], []
         self.crm_key = (SECRETS / "twenty-api-key.txt").read_text().strip()
         self._chat_token = None
-        self._team = self._channels = None
+        self._team = None
+        self._chat_names = {}  # Mattermost user id -> username
+        self._by_id = {e["id"]: e for e in self.w["employees"]}
+        self._chat_by_email = {e["email"]: self.users[e["key"]] for e in self.w["employees"]}
 
     # --- plumbing -----------------------------------------------------------------------------------------
     def chat_token(self):
@@ -145,6 +153,17 @@ class Persona:
         except ToolError:
             raise ToolError(f"no channel {name!r} that you can see") from None
 
+    @staticmethod
+    def _record_path(object, id=None):
+        if object not in OBJECTS:
+            raise ToolError(f"object must be one of {OBJECTS}")
+        if id is None:
+            return object
+        try:
+            return f"{object}/{uuid.UUID(str(id))}"
+        except ValueError:
+            raise ToolError(f"{id!r} is not a record id") from None
+
     def crm(self, method, path, body=None):
         req = urllib.request.Request(f"{TWENTY}/{path}", json.dumps(body).encode() if body is not None else None,
                                      {"Content-Type": "application/json", "Authorization": f"Bearer {self.crm_key}"}, method=method)
@@ -180,15 +199,31 @@ class Persona:
         f = getattr(self, "t_" + tool, None)
         if f is None:
             raise ToolError(f"Unknown tool {tool!r}")
-        return f(**a)
+        if not isinstance(a, dict):
+            raise ToolError("arguments must be an object")
+        import inspect
+        try:
+            inspect.signature(f).bind(**a)
+        except TypeError as e:  # a missing or made-up argument goes back to the agent as an error it can fix
+            raise ToolError(f"{tool}: {e}") from None
+        try:
+            return f(**a)
+        except (ValueError, AttributeError, TypeError) as e:  # e.g. a number where a string belongs
+            raise ToolError(f"{tool}: bad argument ({e})") from None
 
     def t_directory_search(self, query):
-        q = query.lower()
-        hits = [e for e in self.w["employees"] if q in f"{e['first']} {e['last']} {e['email']} {e['title']} {e['department']}".lower()]
-        return {"people": [{"name": f"{e['first']} {e['last']}", "title": e["title"], "department": e["department"], "region": e["region"],
-                            "email": e["email"], "chat": self.users[e["key"]], "status": e["status"],
-                            "manager": (lambda m: f"{m['first']} {m['last']}" if m else None)(self.emps.get(e["manager"]))}
-                           for e in hits[:25]], "total": len(hits)}
+        q = str(query).replace('"', "").strip()
+        parts = [f'name[ilike]:"%{q}%"', f'workEmail[ilike]:"%{q}%"', f'title[ilike]:"%{q}%"']
+        dept = q.upper().replace(" ", "_")
+        if dept in docs.GROUPS:  # a department name
+            parts.append(f"department[eq]:{dept}")
+        d = self.crm("GET", "employees?limit=25&filter=" + urllib.parse.quote(f"or({','.join(parts)})"))
+        def row(e):
+            m = self._by_id.get(e.get("managerId"))
+            return {"name": e["name"], "title": e.get("title"), "department": e.get("department"), "region": e.get("region"),
+                    "email": e.get("workEmail"), "chat": self._chat_by_email.get(e.get("workEmail")), "status": e.get("employmentStatus"),
+                    "manager": f"{m['first']} {m['last']}" if m else None}
+        return {"people": [row(e) for e in d["data"]["employees"]], "total": d.get("totalCount")}
 
     def t_crm_search(self, object, query=None, filter=None, limit=20):
         if object not in OBJECTS:
@@ -207,10 +242,12 @@ class Persona:
         return {"records": [self.compact(r) for r in d["data"][object]], "total": d.get("totalCount")}
 
     def t_crm_get(self, object, id):
-        d = self.crm("GET", f"{object}/{id}")
+        d = self.crm("GET", self._record_path(object, id))
         return self.compact(next(iter(d["data"].values())))
 
     def _fields(self, fields):
+        if not isinstance(fields, dict) or not fields:
+            raise ToolError("fields must be an object with at least one field")
         out = dict(fields)
         for k in ("amount",):
             if isinstance(out.get(k), (int, float)):
@@ -218,15 +255,18 @@ class Persona:
         return out
 
     def t_crm_update(self, object, id, fields):
-        d = self.crm("PATCH", f"{object}/{id}", self._fields(fields))
+        d = self.crm("PATCH", self._record_path(object, id), self._fields(fields))
+        snapshot.wait_for_worker(timeout=60)
         return {"updated": self.compact(next(iter(d["data"].values())))}
 
     def t_crm_create(self, object, fields):
-        d = self.crm("POST", object, self._fields(fields))
+        d = self.crm("POST", self._record_path(object), self._fields(fields))
+        snapshot.wait_for_worker(timeout=60)
         return {"created": self.compact(next(iter(d["data"].values())))}
 
     def t_crm_delete(self, object, id):
-        self.crm("DELETE", f"{object}/{id}")
+        self.crm("DELETE", self._record_path(object, id))
+        snapshot.wait_for_worker(timeout=60)
         return {"deleted": id}
 
     def t_mail_list(self, folder="INBOX", query=None, unread_only=False, limit=20):
@@ -234,8 +274,8 @@ class Persona:
 
     def t_mail_read(self, id):
         try:
-            m = mail.read(self.email, id)
-        except Exception:
+            m = mail.read(self.email, str(uuid.UUID(str(id))))
+        except ValueError:
             m = None
         if not m:
             raise ToolError(f"no message {id} in your mailbox")
@@ -247,14 +287,17 @@ class Persona:
         for p in attach or ():
             self.nc("GET", docs.dav_path(self.username, p))  # you can only attach what you can open
             files.append({"name": p.rsplit("/", 1)[-1], "path": p})
-        return {"sent": mail.send(self.email, to, subject, body, cc, in_reply_to, files)}
+        if not to:
+            raise ToolError("mail_send needs at least one recipient")
+        r = mail.send(self.email, to, subject, body, cc, in_reply_to, files)
+        return {"sent": r["id"], **({"undeliverable": r["undeliverable"]} if r["undeliverable"] else {})}
 
     def t_chat_channels(self):
         chans = self.mm("GET", f"/users/me/teams/{self.team()}/channels")
         return {"channels": [{"name": c["name"], "purpose": c.get("purpose", ""), "private": c["type"] == "P"} for c in chans if c["type"] in ("O", "P")]}
 
     def _posts(self, d, limit):
-        names = {}
+        names = self._chat_names
         out = []
         for pid in d["order"][:limit]:
             p = d["posts"][pid]

@@ -177,13 +177,15 @@ def load(w, msgs):
             for m in msgs:
                 cp.write_row((m["id"], m["thread_id"], m["from_addr"], m["to_addrs"], m["cc_addrs"], m["subject"], m["body"], m["sent_at"],
                               m["in_reply_to"], json.dumps(m["attachments"])))
+        # mail from the world's last three days is unread; relative to the world's today, so a rebuild is identical
+        unread_after = (datetime.combine(TODAY, datetime.min.time(), timezone.utc) - timedelta(days=3)).isoformat()
         with cur.copy("copy delivery (message_id, mailbox, folder, is_read) from stdin") as cp:
             for m in msgs:
                 if m["from_addr"] in boxes:
                     cp.write_row((m["id"], m["from_addr"], "SENT", True))
                 for r in set(m["to_addrs"] + m["cc_addrs"]):
                     if r in boxes and r != m["from_addr"]:
-                        cp.write_row((m["id"], r, "INBOX", m["sent_at"] < (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()))
+                        cp.write_row((m["id"], r, "INBOX", m["sent_at"] < unread_after))
         cur.execute("select count(*) from message")
         return cur.fetchone()[0]
 
@@ -232,8 +234,10 @@ def read(mailbox, message_id):
 
 def send(mailbox, to, subject, body, cc=(), in_reply_to=None, attachments=(), relay=True):
     """Send as `mailbox`. Internal recipients get it in their INBOX; external ones are logged in `outbound`
-    (and relayed to Mailpit). Returns the new message id."""
-    to, cc = [a.strip() for a in to], [a.strip() for a in cc]
+    (and relayed to Mailpit). An address at northwind.example with no mailbox is undeliverable, as a bounce
+    would say. Returns {"id": the new message id, "undeliverable": [addresses]}."""
+    to, cc = [a.strip().lower() for a in to], [a.strip().lower() for a in cc]
+    undeliverable = []
     new_id = str(uuid.uuid4())
     with db.connect("mail") as conn, conn.transaction(), conn.cursor() as cur:  # all of a send, or none of it
         thread = None
@@ -252,6 +256,8 @@ def send(mailbox, to, subject, body, cc=(), in_reply_to=None, attachments=(), re
                 cur.execute("insert into delivery (message_id, mailbox, folder) values (%s, %s, 'INBOX') on conflict do nothing", (new_id, r))
             elif not is_internal(r):
                 cur.execute("insert into outbound (message_id, to_addr) values (%s, %s)", (new_id, r))
+            else:
+                undeliverable.append(r)
     if relay and any(not is_internal(r) for r in to + list(cc)):
         try:
             msg = EmailMessage()
@@ -265,7 +271,7 @@ def send(mailbox, to, subject, body, cc=(), in_reply_to=None, attachments=(), re
                 cur.execute("update outbound set relayed = true where message_id = %s", (new_id,))
         except OSError:
             pass  # the outbound table is the record; Mailpit is only a viewer
-    return new_id
+    return {"id": new_id, "undeliverable": sorted(undeliverable)}
 
 
 def main(argv=None):

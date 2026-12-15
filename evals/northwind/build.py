@@ -3,8 +3,11 @@
     PYTHONPATH=. uvx --with 'psycopg[binary]' --with faker python -m evals.northwind.build
 
 Steps: start the stack and set up Twenty (envs/northwind/setup.py), generate the company, then load the CRM,
-chat, mail and documents. Each loader saves its app's golden snapshot. Chat and documents expect fresh apps;
-to rebuild them, remove the stack's volumes first (podman compose down -v).
+chat, mail and documents. Each loader saves its app's golden snapshot. It ends with the health check
+(evals/northwind/check.py), which acts in all four apps, resets, and compares every table with golden.
+
+Chat and documents expect fresh apps; to rebuild them, remove the stack's volumes first
+(podman compose down -v).
 """
 import subprocess
 import sys
@@ -29,6 +32,7 @@ def main():
     step("chat", "-m", "evals.northwind.chat", WORLD)
     step("mail", "-m", "evals.northwind.mail", WORLD)
     step("documents", "-m", "evals.northwind.docs", WORLD)
+    step("health check", "-m", "evals.northwind.check")
 
 
 if __name__ == "__main__":

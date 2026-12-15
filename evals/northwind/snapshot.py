@@ -5,17 +5,21 @@ Each app is a *store*: a database, a schema and a set of record tables.
     crm   Twenty         database twenty,     the workspace schema, the record tables in db.RECORD_TABLES
     mail  Northwind mail database mail,       schema public, all tables
     chat  Mattermost     database mattermost, schema public, all tables but sessions, tokens, jobs and config
+    docs  Nextcloud      database nextcloud,  schema public, all tables but sessions, locks, jobs and config;
+                                              plus its file tree
 
 - save_golden(store): copy the store's tables into the schema `nw_golden` in the same database, and install
   statement triggers that note which tables are written afterwards.
-- reset(store=None): put the store (default: all stores) back to golden in one transaction per database,
-  restoring only the tables written since the last reset (plus tables that reference them). No app restart;
-  apps with caches are told to drop them.
+- reset(store=None): put the store (default: all stores) back to golden in one transaction per database. Only
+  tables written since the last reset are looked at, and in those only the rows that differ from golden are
+  replaced. No app restart; apps with caches are told to drop them.
 - state(store): {table: {row key: row hash}}; row key is the primary key. Cheap enough to take per tool call.
 - diff(before, after): rows created, deleted or modified since `before`.
 
-Twenty writes its own audit trail (timelineActivity) asynchronously in the worker; wait_for_worker()
-waits for that queue to drain before a snapshot.
+Twenty writes its own audit trail (timelineActivity) in a background worker; wait_for_worker() waits until the
+worker's queues are empty, and reset() calls it so a late write can't land in the next episode.
+
+One world, one episode at a time: the stores are shared, so episodes can't run in parallel against one stack.
 """
 import json
 import time
@@ -106,33 +110,56 @@ def _cols(cur, schema, table, skip=()):
     return [r[0] for r in cur.fetchall() if r[0] not in skip]
 
 
-def _key(cur, schema, table):
-    """SQL for a row's identity: its primary key, or the whole row if it has none."""
+def _pk(cur, schema, table):
     cur.execute("""select a.attname from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace
                    join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey)
                    where i.indisprimary and n.nspname = %s and c.relname = %s order by a.attnum""", (schema, table))
-    pk = [r[0] for r in cur.fetchall()]
+    return [r[0] for r in cur.fetchall()]
+
+
+def _key(cur, schema, table):
+    """SQL for a row's identity: its primary key, or None if it has none (then the whole row is the identity)."""
+    pk = _pk(cur, schema, table)
     return " || '|' || ".join(f'"{c}"::text' for c in pk) if pk else None
+
+
+def _golden_tables(cur):
+    cur.execute("select tablename from pg_tables where schemaname = %s and tablename <> 'dirty'", (GOLDEN,))
+    return {r[0] for r in cur.fetchall()}
 
 
 def record_tables(cur, schema):  # kept for the CRM loader
     return STORES["crm"].tables(cur, schema)
 
 
-def wait_for_worker(timeout=600, quiet=5):
-    """Wait until Twenty's background jobs settle (timelineActivity stops growing for `quiet` seconds)."""
-    with db.cursor() as cur:
-        schema = db.workspace_schema(cur)
-        last, stable_since, t0 = None, time.time(), time.time()
-        while time.time() - t0 < timeout:
-            cur.execute(f'select count(*) from "{schema}"."timelineActivity"')
-            n = cur.fetchone()[0]
-            if n != last:
-                last, stable_since = n, time.time()
-            elif time.time() - stable_since >= quiet:
-                return n
-            time.sleep(1)
-    return last
+_QUEUE_DEPTH = """local n = 0
+for _, k in ipairs(redis.call('KEYS', 'bull:*:wait')) do if redis.call('TYPE', k).ok == 'list' then n = n + redis.call('LLEN', k) end end
+for _, k in ipairs(redis.call('KEYS', 'bull:*:active')) do if redis.call('TYPE', k).ok == 'list' then n = n + redis.call('LLEN', k) end end
+for _, k in ipairs(redis.call('KEYS', 'bull:*:prioritized')) do if redis.call('TYPE', k).ok == 'zset' then n = n + redis.call('ZCARD', k) end end
+return n"""
+
+
+def worker_backlog():
+    """Jobs waiting or running in Twenty's queues (BullMQ, in Redis). Delayed jobs (the cron schedule) don't count."""
+    import subprocess
+    r = subprocess.run(["podman", "exec", "northwind-redis-1", "redis-cli", "eval", _QUEUE_DEPTH, "0"], text=True, capture_output=True)
+    if r.returncode or not r.stdout.strip().lstrip("-").isdigit():
+        raise RuntimeError(f"can't read Twenty's job queues: {(r.stderr or r.stdout).strip()[-200:]}")
+    return int(r.stdout.strip())
+
+
+def wait_for_worker(timeout=600):
+    """Wait until Twenty's background worker has nothing left to do (two empty readings in a row), so its
+    writes (timelineActivity) are in the database. Fails loudly if the queue doesn't drain: a dead worker
+    would otherwise leave the audit trail silently incomplete."""
+    t0, empty, n = time.time(), 0, None
+    while time.time() - t0 < timeout:
+        n = worker_backlog()
+        empty = empty + 1 if n == 0 else 0
+        if empty == 2:
+            return
+        time.sleep(0.05 if n == 0 else 0.5)
+    raise RuntimeError(f"Twenty's worker still has {n} queued jobs after {timeout}s; is northwind-twenty-worker-1 running?")
 
 
 def _install_dirty_tracking(cur, schema, tables):
@@ -163,40 +190,52 @@ def save_golden(store="crm"):
     s.after_save_golden()
 
 
+def _restore_table(cur, schema, t, generated):
+    """Make one live table equal to its golden copy by replacing only the rows that differ."""
+    cols = ", ".join(f'"{c}"' for c in _cols(cur, GOLDEN, t) if (t, c) not in generated)
+    live, gold = f'"{schema}"."{t}"', f'"{GOLDEN}"."{t}"'
+    pk = _pk(cur, schema, t)
+    if not pk:
+        cur.execute(f"delete from {live}")
+        cur.execute(f"insert into {live} ({cols}) select {cols} from {gold}")
+        return
+    key = ", ".join(f'"{c}"' for c in pk)
+    h = f"md5(row({cols})::text)"
+    # rows that are new or changed go; then whatever golden has and the table lacks comes back
+    cur.execute(f"delete from {live} where ({key}) in (select {key} from (select {key}, {h} from {live} "
+                f"except select {key}, {h} from {gold}) changed)")
+    cur.execute(f"insert into {live} ({cols}) select {cols} from {gold} g where not exists (select 1 from {live} l where "
+                + " and ".join(f'l."{c}" = g."{c}"' for c in pk) + ")")
+
+
 def _reset_one(s, full):
+    """Returns the tables restored. Foreign keys and triggers are off for the transaction (replica role), so
+    rows can be replaced in any order and nothing cascades."""
     with db.connect(s.dbname) as conn:
         conn.autocommit = False
         with conn.cursor() as cur:
             schema = s.schema(cur)
-            cur.execute("select tablename from pg_tables where schemaname = %s", (GOLDEN,))
-            golden = {r[0] for r in cur.fetchall()}
+            golden = _golden_tables(cur)
             tables = [t for t in s.tables(cur, schema) if t in golden]
-            if not full:
+            def dirty():
                 cur.execute(f'select tbl from "{GOLDEN}".dirty')
-                dirty = {r[0] for r in cur.fetchall()}
-                # truncate ... cascade also empties every table that references a restored one, so those
-                # must be restored too
-                cur.execute("""select c.relname, r.relname from pg_constraint k join pg_class c on c.oid = k.conrelid
-                               join pg_class r on r.oid = k.confrelid join pg_namespace n on n.oid = c.relnamespace
-                               where k.contype = 'f' and n.nspname = %s""", (schema,))
-                refs = cur.fetchall()
-                grew = True
-                while grew:
-                    before = len(dirty)
-                    dirty |= {child for child, parent in refs if parent in dirty}
-                    grew = len(dirty) > before
-                tables = [t for t in tables if t in dirty]
+                return {r[0] for r in cur.fetchall()}
+            changed = dirty()
+            if s.name == "crm" and (changed or full):
+                # the worker's late writes must land before the restore, and be in the list of tables to restore
+                conn.rollback()
+                wait_for_worker(timeout=60)
+                changed = dirty()
+            if not full:
+                tables = [t for t in tables if t in changed]
             if not tables:
                 conn.rollback()
-                s.after_reset()
                 return []
-            cur.execute("set local session_replication_role = replica")  # skip FK checks and triggers while refilling
-            cur.execute("truncate " + ", ".join(f'"{schema}"."{t}"' for t in tables) + " cascade")  # other (empty) tables reference these
+            cur.execute("set local session_replication_role = replica")
             cur.execute("select table_name, column_name from information_schema.columns where table_schema = %s and is_generated = 'ALWAYS'", (schema,))
             generated = set(cur.fetchall())
             for t in tables:
-                cols = ", ".join(f'"{c}"' for c in _cols(cur, GOLDEN, t) if (t, c) not in generated)
-                cur.execute(f'insert into "{schema}"."{t}" ({cols}) select {cols} from "{GOLDEN}"."{t}"')
+                _restore_table(cur, schema, t, generated)
             # serial counters must not hand out ids the golden rows hold
             cur.execute("""select s.relname, t.relname, a.attname from pg_depend d join pg_class s on s.oid = d.objid and s.relkind = 'S'
                            join pg_class t on t.oid = d.refobjid join pg_namespace n on n.oid = t.relnamespace
@@ -206,7 +245,7 @@ def _reset_one(s, full):
                     cur.execute(f'select setval(\'"{schema}"."{seq}"\', coalesce((select max("{col}") from "{schema}"."{t}"), 0) + 1, false)')
             cur.execute(f'delete from "{GOLDEN}".dirty')
         conn.commit()
-    s.after_reset()
+    s.after_reset()  # only when something was restored: every file or cache change comes with a table write
     return tables
 
 
@@ -241,8 +280,7 @@ def state(store="crm", tables=None, fast=True):
             if saved:
                 cached = _golden_hashes.get(store)
                 if not cached or cached[0] != saved:
-                    gt = json.loads(saved).get("tables", [])
-                    cached = (saved, {t: _hash_table(cur, GOLDEN, schema, t, s.skip_cols) for t in gt})
+                    cached = (saved, {t: _hash_table(cur, GOLDEN, schema, t, s.skip_cols) for t in sorted(_golden_tables(cur))})
                     _golden_hashes[store] = cached
                 golden = cached[1]
                 cur.execute(f'select tbl from "{GOLDEN}".dirty')
@@ -279,6 +317,8 @@ def diff(before, after, limit=50):
     out = []
     for t in sorted(set(before) | set(after)):
         b, a = before.get(t, {}), after.get(t, {})
+        if a is b:
+            continue
         created = [i for i in a if i not in b]
         deleted = [i for i in b if i not in a]
         modified = [i for i in a if i in b and a[i] != b[i]]

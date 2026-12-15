@@ -19,6 +19,7 @@ user; nothing is stored in the repo.
 """
 import argparse
 import base64
+import functools
 import gzip
 import hashlib
 import hmac
@@ -40,7 +41,8 @@ GROUPS = {"SALES": "sales", "CUSTOMER_SUCCESS": "customer-success", "MARKETING":
           "IT_SECURITY": "it-security", "OPERATIONS": "bizops", "EXECUTIVE": "exec"}
 
 
-def _env():
+@functools.lru_cache(maxsize=1)
+def _env():  # read once: password() is called on every request
     return dict(l.split("=", 1) for l in (ROOT / "envs/northwind/.env").read_text().split() if "=" in l)
 
 

@@ -139,6 +139,24 @@ def ensure_api_key():
 
 # --- the Northwind schema on top of Twenty's standard objects -------------------------------------------------
 
+def disable_automations():
+    """Twenty ships with an active workflow, "Create company when adding a new person". Left on, every contact
+    loaded queues a run (60,000 of them once filled a 600 MB table and ran the worker out of memory), and
+    during an episode it would change records on its own. Turn off every workflow that isn't started by hand."""
+    sys.path.insert(0, str(HERE.parents[1]))
+    from evals.northwind import db
+    with db.cursor() as cur:
+        cur.execute("""select v.id, w.name from core."workflowVersion" v join core.workflow w on w.id = v."coreWorkflowId"
+                       where v.status = 'ACTIVE' and v.triggers->0->>'type' <> 'MANUAL'""")
+        active = cur.fetchall()
+    if not active:
+        return
+    tok = admin_token()  # this mutation is closed to API keys
+    for vid, name in active:
+        gql("graphql", "mutation($v: UUID!) { deactivateCoreWorkflowVersion(coreWorkflowVersionId: $v) }", {"v": str(vid)}, token=tok)
+        print("turned off Twenty workflow:", name)
+
+
 def opts(*values):
     colors = ["blue", "green", "orange", "purple", "turquoise", "red", "yellow", "gray", "pink", "sky"]
     return [{"value": v, "label": v.replace("_", " ").title(), "position": i, "color": colors[i % len(colors)]}
@@ -255,7 +273,7 @@ def main():
     ensure_env()
     compose_up()
     key = ensure_api_key()
-    sys.path.insert(0, str(HERE.parents[1]))
+    disable_automations()
     from evals.northwind import db
     with db.cursor() as cur:  # first run only: drop Twenty's demo records (a loaded world has a golden snapshot)
         cur.execute("select 1 from information_schema.schemata where schema_name = 'nw_golden'")

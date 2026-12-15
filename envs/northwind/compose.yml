@@ -1,11 +1,11 @@
 # Northwind: a pretend 1,000-person software company running on real open-source apps.
-# Every port binds to 127.0.0.1 only. Secrets come from .env, which `setup.sh` generates and git ignores.
+# Every port binds to 127.0.0.1 only. Secrets come from .env, which setup.py generates and git ignores.
 #
-#   envs/northwind/setup.sh          # first time: secrets, start, create the workspace and API key
+#   python envs/northwind/setup.py   # secrets, start the stack, create the Twenty workspace, API key and schema
 #   podman compose -f envs/northwind/compose.yml --env-file envs/northwind/.env up -d
 #
-# One Postgres holds every app's database, so a whole-world snapshot is a set of template databases
-# (see evals/northwind/reset.py).
+# One Postgres holds every app's database. Each database keeps a golden copy of its tables in a schema
+# called nw_golden, which the per-episode reset restores from (see evals/northwind/snapshot.py).
 name: northwind
 
 x-twenty-env: &twenty-env
@@ -25,6 +25,7 @@ x-twenty-env: &twenty-env
 
 services:
   pg:
+    restart: unless-stopped
     image: docker.io/library/postgres:16
     environment:
       POSTGRES_PASSWORD: ${PG_PASSWORD}
@@ -43,6 +44,7 @@ services:
     mem_limit: 1g
 
   redis:
+    restart: unless-stopped
     image: docker.io/library/redis:8
     command: ["--maxmemory-policy", "noeviction", "--save", "", "--appendonly", "no"]
     healthcheck:
@@ -53,6 +55,7 @@ services:
     mem_limit: 512m
 
   twenty:
+    restart: unless-stopped
     image: docker.io/twentycrm/twenty:v2.70.0
     environment:
       <<: *twenty-env
@@ -72,19 +75,22 @@ services:
     mem_limit: 2g
 
   twenty-worker:
+    restart: unless-stopped
     image: docker.io/twentycrm/twenty:v2.70.0
     command: ["yarn", "worker:prod"]
     environment:
       <<: *twenty-env
       DISABLE_DB_MIGRATIONS: "true"
       DISABLE_CRON_JOBS_REGISTRATION: "true"
+      NODE_OPTIONS: --max-old-space-size=1536   # the default heap (half of a 1g limit) was too small
     volumes:
       - twenty-storage:/app/packages/twenty-server/.local-storage
     depends_on:
       twenty: {condition: service_healthy}
-    mem_limit: 1g
+    mem_limit: 2g
 
   mattermost:
+    restart: unless-stopped
     image: docker.io/mattermost/mattermost-team-edition:12.2.0
     environment:
       MM_SQLSETTINGS_DRIVERNAME: postgres
@@ -112,6 +118,7 @@ services:
     mem_limit: 1g
 
   mailpit:
+    restart: unless-stopped
     image: docker.io/axllent/mailpit:v1.35.1
     environment:
       MP_MAX_MESSAGES: "200000"
@@ -123,6 +130,7 @@ services:
     mem_limit: 256m
 
   nextcloud:
+    restart: unless-stopped
     image: docker.io/library/nextcloud:34.0.7
     environment:
       POSTGRES_HOST: pg
