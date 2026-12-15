@@ -50,7 +50,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    mem_limit: 256m
+    mem_limit: 512m
 
   twenty:
     image: docker.io/twentycrm/twenty:v2.70.0
@@ -84,6 +84,67 @@ services:
       twenty: {condition: service_healthy}
     mem_limit: 1g
 
+  mattermost:
+    image: docker.io/mattermost/mattermost-team-edition:12.2.0
+    environment:
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: postgres://postgres:${PG_PASSWORD}@pg:5432/mattermost?sslmode=disable&connect_timeout=10
+      MM_SERVICESETTINGS_SITEURL: http://localhost:18065
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"           # mmctl --local inside the container, for setup only
+      MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: "true"    # each agent identity gets a personal token
+      MM_SERVICESETTINGS_ENABLEBOTACCOUNTCREATION: "true"
+      MM_TEAMSETTINGS_MAXUSERSPERTEAM: "5000"
+      MM_TEAMSETTINGS_ENABLEOPENSERVER: "false"
+      MM_RATELIMITSETTINGS_ENABLE: "false"
+      MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS: "false"
+      MM_PLUGINSETTINGS_ENABLE: "false"
+      MM_METRICSSETTINGS_ENABLE: "false"
+      MM_LOGSETTINGS_CONSOLELEVEL: WARN
+      MM_SERVICESETTINGS_ENABLESECURITYFIXALERT: "false"
+      MM_SERVICESETTINGS_ENABLEDIAGNOSTICS: "false"
+      MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
+    ports:
+      - "127.0.0.1:18065:8065"
+    volumes:
+      - mm-data:/mattermost/data
+    depends_on:
+      pg: {condition: service_healthy}
+    mem_limit: 1g
+
+  mailpit:
+    image: docker.io/axllent/mailpit:v1.35.1
+    environment:
+      MP_MAX_MESSAGES: "200000"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "127.0.0.1:18025:8025"   # web UI and API
+      - "127.0.0.1:18026:1025"   # SMTP
+    mem_limit: 256m
+
+  nextcloud:
+    image: docker.io/library/nextcloud:34.0.7
+    environment:
+      POSTGRES_HOST: pg
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: localhost 127.0.0.1
+      OVERWRITEPROTOCOL: http
+      OVERWRITEHOST: localhost:18080
+      PHP_MEMORY_LIMIT: 512M
+    ports:
+      - "127.0.0.1:18080:80"
+    volumes:
+      - nc-html:/var/www/html
+    depends_on:
+      pg: {condition: service_healthy}
+    mem_limit: 1g
+
 volumes:
   pg-data:
   twenty-storage:
+  mm-data:
+  nc-html:

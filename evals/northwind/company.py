@@ -111,11 +111,13 @@ class Gen:
 
     def person_name(self, region):
         f = self.faker(region)
+        if "ja_JP" in f.locales:  # directories at a company like this list romanized names
+            return f.first_romanized_name(), f.last_romanized_name()
         return f.first_name(), f.last_name()
 
     def email(self, first, last, domain):
         import unicodedata
-        clean = lambda s: "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if c.isalnum())
+        clean = lambda s: "".join(c for c in unicodedata.normalize("NFKD", s.lower()).encode("ascii", "ignore").decode() if c.isalnum())
         base = f"{clean(first)}.{clean(last)}"
         e, n = f"{base}@{domain}", 1
         while e in self.used_emails:

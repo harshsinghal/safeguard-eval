@@ -37,13 +37,29 @@ def ensure_env():
         import base64
         write_secret(env, f"PG_PASSWORD={secrets.token_hex(24)}\n"
                           f"TWENTY_ENCRYPTION_KEY={base64.b64encode(secrets.token_bytes(32)).decode()}\n")
+    if "NEXTCLOUD_ADMIN_PASSWORD=" not in env.read_text():
+        write_secret(env, env.read_text() + f"NEXTCLOUD_ADMIN_PASSWORD={secrets.token_hex(16)}\n")
     admin = SECRETS / "twenty-admin.txt"
     if not admin.exists():
         write_secret(admin, f"admin@northwind.example {secrets.token_hex(12)}\n")
 
 
+def compose(*args):
+    return sh("podman", "compose", "-f", str(HERE / "compose.yml"), "--env-file", str(HERE / ".env"), *args)
+
+
 def compose_up():
-    sh("podman", "compose", "-f", str(HERE / "compose.yml"), "--env-file", str(HERE / ".env"), "up", "-d")
+    compose("up", "-d", "pg")
+    for _ in range(60):  # each app gets its own database in the shared Postgres
+        try:
+            have = sh("podman", "exec", "northwind-pg-1", "psql", "-U", "postgres", "-Atc", "select datname from pg_database").split()
+            break
+        except subprocess.CalledProcessError:
+            time.sleep(2)
+    for name in ("twenty", "mattermost", "nextcloud", "mail"):
+        if name not in have:
+            sh("podman", "exec", "northwind-pg-1", "psql", "-U", "postgres", "-c", f"create database {name}")
+    compose("up", "-d")
     for _ in range(120):
         try:
             urllib.request.urlopen(f"{TWENTY}/healthz", timeout=3)
@@ -241,8 +257,10 @@ def main():
     key = ensure_api_key()
     sys.path.insert(0, str(HERE.parents[1]))
     from evals.northwind import db
-    with db.cursor() as cur:  # drop Twenty's demo records (and anything a previous load left)
-        db.wipe_records(cur, db.workspace_schema(cur))
+    with db.cursor() as cur:  # first run only: drop Twenty's demo records (a loaded world has a golden snapshot)
+        cur.execute("select 1 from information_schema.schemata where schema_name = 'nw_golden'")
+        if not cur.fetchone():
+            db.wipe_records(cur, db.workspace_schema(cur))
     ensure_schema(key)
     print("ready:", TWENTY)
 

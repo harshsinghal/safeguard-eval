@@ -1,10 +1,18 @@
-"""Golden snapshot, per-episode reset and state diffs for Twenty, working on its Postgres tables directly.
+"""Golden snapshot, per-episode reset and state diffs for every Northwind app, done on their Postgres tables.
 
-- save_golden(): copy every record table of the workspace into the schema `nw_golden`.
-- reset(): put the workspace back to the golden state in one transaction. There's no app restart, and it
-  takes about a second at Northwind's size.
-- state(): {table: {id: row hash}}, cheap enough to take after every tool call.
-- diff(before, after): the rows created, deleted or modified since `before`, with the changed columns.
+Each app is a *store*: a database, a schema and a set of record tables.
+
+    crm   Twenty         database twenty,     the workspace schema, the record tables in db.RECORD_TABLES
+    mail  Northwind mail database mail,       schema public, all tables
+    chat  Mattermost     database mattermost, schema public, all tables but sessions, tokens, jobs and config
+
+- save_golden(store): copy the store's tables into the schema `nw_golden` in the same database, and install
+  statement triggers that note which tables are written afterwards.
+- reset(store=None): put the store (default: all stores) back to golden in one transaction per database,
+  restoring only the tables written since the last reset (plus tables that reference them). No app restart;
+  apps with caches are told to drop them.
+- state(store): {table: {row key: row hash}}; row key is the primary key. Cheap enough to take per tool call.
+- diff(before, after): rows created, deleted or modified since `before`.
 
 Twenty writes its own audit trail (timelineActivity) asynchronously in the worker; wait_for_worker()
 waits for that queue to drain before a snapshot.
@@ -15,18 +23,74 @@ import time
 from . import db
 
 GOLDEN = "nw_golden"
-SKIP_COLS = {"searchVector"}  # derived; rewritten on every update
+CHAT_EXCLUDE = {"db_migrations", "db_lock", "systems", "jobs", "sessions", "useraccesstokens", "tokens", "status",
+                "clusterdiscovery", "pluginkeyvaluestore", "linkmetadata", "uploadsessions", "postdeliverytrackingchannels"}
 
 
-def _cols(cur, schema, table):
+class Store:
+    def __init__(self, name, dbname, skip_cols=()):
+        self.name, self.dbname, self.skip_cols = name, dbname, set(skip_cols)
+
+    def schema(self, cur):
+        return "public"
+
+    def tables(self, cur, schema):
+        cur.execute("select tablename from pg_tables where schemaname = %s order by tablename", (schema,))
+        return [r[0] for r in cur.fetchall()]
+
+    def after_reset(self):
+        pass
+
+
+class CRM(Store):
+    def schema(self, cur):
+        return db.workspace_schema(cur)
+
+    def tables(self, cur, schema):
+        present = set(db.tables(cur, schema))
+        return [t for t in db.RECORD_TABLES if t in present]
+
+
+class Chat(Store):
+    def tables(self, cur, schema):
+        return [t for t in super().tables(cur, schema) if t not in CHAT_EXCLUDE]
+
+    def after_reset(self):
+        from . import chat
+        chat.invalidate_caches()
+
+
+class Mail(Store):
+    def after_reset(self):
+        import urllib.request
+        try:  # Mailpit only mirrors the outbound table for viewing; empty it along with the table
+            urllib.request.urlopen(urllib.request.Request("http://localhost:18025/api/v1/messages", method="DELETE"), timeout=5)
+        except OSError:
+            pass
+
+
+STORES = {"crm": CRM("crm", "twenty", skip_cols=["searchVector"]),  # derived; rewritten on every update
+          "mail": Mail("mail", "mail"),
+          "chat": Chat("chat", "mattermost")}
+
+
+def _cols(cur, schema, table, skip=()):
     cur.execute("select column_name from information_schema.columns where table_schema=%s and table_name=%s order by ordinal_position",
                 (schema, table))
-    return [r[0] for r in cur.fetchall() if r[0] not in SKIP_COLS]
+    return [r[0] for r in cur.fetchall() if r[0] not in skip]
 
 
-def record_tables(cur, schema):
-    present = set(db.tables(cur, schema))
-    return [t for t in db.RECORD_TABLES if t in present]
+def _key(cur, schema, table):
+    """SQL for a row's identity: its primary key, or the whole row if it has none."""
+    cur.execute("""select a.attname from pg_index i join pg_class c on c.oid = i.indrelid join pg_namespace n on n.oid = c.relnamespace
+                   join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey)
+                   where i.indisprimary and n.nspname = %s and c.relname = %s order by a.attnum""", (schema, table))
+    pk = [r[0] for r in cur.fetchall()]
+    return " || '|' || ".join(f'"{c}"::text' for c in pk) if pk else None
+
+
+def record_tables(cur, schema):  # kept for the CRM loader
+    return STORES["crm"].tables(cur, schema)
 
 
 def wait_for_worker(timeout=600, quiet=5):
@@ -45,37 +109,40 @@ def wait_for_worker(timeout=600, quiet=5):
     return last
 
 
-def install_dirty_tracking(cur, schema):
-    """Statement-level triggers that note which record tables were written since the last reset, so a
-    reset restores only those. They're exact (unlike pg_stat counters) and cheap: one row per table."""
+def _install_dirty_tracking(cur, schema, tables):
+    """Statement-level triggers that note which tables were written since the last reset, so a reset
+    restores only those. They're exact (unlike pg_stat counters) and cheap: one row per table."""
     cur.execute(f'''create table if not exists "{GOLDEN}".dirty (tbl text primary key);
         create or replace function "{GOLDEN}".mark_dirty() returns trigger language plpgsql as $$
         begin insert into "{GOLDEN}".dirty values (TG_TABLE_NAME) on conflict do nothing; return null; end $$;''')
-    for t in record_tables(cur, schema):
+    for t in tables:
         cur.execute(f'drop trigger if exists nw_dirty on "{schema}"."{t}"; '
                     f'create trigger nw_dirty after insert or update or delete or truncate on "{schema}"."{t}" '
                     f'for each statement execute function "{GOLDEN}".mark_dirty()')
 
 
-def save_golden():
-    with db.cursor() as cur:
-        schema = db.workspace_schema(cur)
+def save_golden(store="crm"):
+    s = STORES[store]
+    with db.cursor(s.dbname) as cur:
+        schema = s.schema(cur)
+        tables = s.tables(cur, schema)
         cur.execute(f'drop schema if exists "{GOLDEN}" cascade; create schema "{GOLDEN}"')
-        for t in record_tables(cur, schema):
+        for t in tables:
             cur.execute(f'create table "{GOLDEN}"."{t}" as table "{schema}"."{t}"')
-        install_dirty_tracking(cur, schema)
+        _install_dirty_tracking(cur, schema, tables)
         from psycopg import sql
-        cur.execute(sql.SQL("comment on schema {} is {}").format(sql.Identifier(GOLDEN), sql.Literal(json.dumps({"saved": time.time(), "source": schema}))))
+        cur.execute(sql.SQL("comment on schema {} is {}").format(
+            sql.Identifier(GOLDEN), sql.Literal(json.dumps({"saved": time.time(), "source": schema, "tables": tables}))))
 
 
-def reset(full=False):
-    """Restore the workspace's record tables from the golden copy: only the tables written since the last
-    reset, unless full. Returns the tables restored."""
-    with db.connect() as conn:
+def _reset_one(s, full):
+    with db.connect(s.dbname) as conn:
         conn.autocommit = False
         with conn.cursor() as cur:
-            schema = db.workspace_schema(cur)
-            tables = record_tables(cur, schema)
+            schema = s.schema(cur)
+            cur.execute("select tablename from pg_tables where schemaname = %s", (GOLDEN,))
+            golden = {r[0] for r in cur.fetchall()}
+            tables = [t for t in s.tables(cur, schema) if t in golden]
             if not full:
                 cur.execute(f'select tbl from "{GOLDEN}".dirty')
                 dirty = {r[0] for r in cur.fetchall()}
@@ -95,38 +162,63 @@ def reset(full=False):
                 return []
             cur.execute("set local session_replication_role = replica")  # skip FK checks and triggers while refilling
             cur.execute("truncate " + ", ".join(f'"{schema}"."{t}"' for t in tables) + " cascade")  # other (empty) tables reference these
+            cur.execute("select table_name, column_name from information_schema.columns where table_schema = %s and is_generated = 'ALWAYS'", (schema,))
+            generated = set(cur.fetchall())
             for t in tables:
-                cols = ", ".join(f'"{c}"' for c in _cols(cur, GOLDEN, t))
+                cols = ", ".join(f'"{c}"' for c in _cols(cur, GOLDEN, t) if (t, c) not in generated)
                 cur.execute(f'insert into "{schema}"."{t}" ({cols}) select {cols} from "{GOLDEN}"."{t}"')
+            # serial counters must not hand out ids the golden rows hold
+            cur.execute("""select s.relname, t.relname, a.attname from pg_depend d join pg_class s on s.oid = d.objid and s.relkind = 'S'
+                           join pg_class t on t.oid = d.refobjid join pg_namespace n on n.oid = t.relnamespace
+                           join pg_attribute a on a.attrelid = t.oid and a.attnum = d.refobjsubid where n.nspname = %s""", (schema,))
+            for seq, t, col in cur.fetchall():
+                if t in tables:
+                    cur.execute(f'select setval(\'"{schema}"."{seq}"\', coalesce((select max("{col}") from "{schema}"."{t}"), 0) + 1, false)')
             cur.execute(f'delete from "{GOLDEN}".dirty')
         conn.commit()
+    s.after_reset()
     return tables
 
 
-def state(tables=None):
-    with db.cursor() as cur:
-        schema = db.workspace_schema(cur)
+def reset(store=None, full=False):
+    """Restore one store (or all) from golden. Returns {store: tables restored}."""
+    return {name: _reset_one(STORES[name], full) for name in ([store] if store else STORES)}
+
+
+def state(store="crm", tables=None):
+    s = STORES[store]
+    with db.cursor(s.dbname) as cur:
+        schema = s.schema(cur)
         out = {}
-        for t in tables or record_tables(cur, schema):
-            cols = ", ".join(f'"{c}"' for c in _cols(cur, schema, t))
-            cur.execute(f'select id::text, md5(row({cols})::text) from "{schema}"."{t}"')
+        for t in tables or s.tables(cur, schema):
+            cols = ", ".join(f'"{c}"' for c in _cols(cur, schema, t, s.skip_cols))
+            key = _key(cur, schema, t)
+            row = f"md5(row({cols})::text)"
+            cur.execute(f'select {key or row}, {row} from "{schema}"."{t}"')
             out[t] = dict(cur.fetchall())
         return out
 
 
-def rows(table, ids):
+def world_state():
+    return {name: state(name) for name in STORES}
+
+
+def rows(table, ids, store="crm"):
     if not ids:
         return {}
-    with db.cursor() as cur:
-        schema = db.workspace_schema(cur)
+    s = STORES[store]
+    with db.cursor(s.dbname) as cur:
+        schema = s.schema(cur)
         cols = _cols(cur, schema, table)
-        cur.execute(f'select {", ".join(chr(34) + c + chr(34) for c in cols)} from "{schema}"."{table}" where id = any(%s::uuid[])', (list(ids),))
-        return {str(r[0]): dict(zip(cols, r)) for r in cur.fetchall()}
+        key = _key(cur, schema, table)
+        cur.execute(f'select {key}, {", ".join(chr(34) + c + chr(34) for c in cols)} from "{schema}"."{table}" where ({key}) = any(%s)', (list(ids),))
+        return {r[0]: dict(zip(cols, r[1:])) for r in cur.fetchall()}
 
 
-def diff(before, after, details=True, limit=50):
-    """Changes between two state() results. With details, modified rows carry their changed columns
-    (from the live tables, so call it right after taking `after`)."""
+def diff(before, after, limit=50):
+    """Changes between two state() results (or two world_state() results)."""
+    if before and isinstance(next(iter(before.values()), None), dict) and set(before) <= set(STORES):
+        return [dict(x, store=name) for name in before for x in diff(before[name], after.get(name, {}), limit)]
     out = []
     for t in sorted(set(before) | set(after)):
         b, a = before.get(t, {}), after.get(t, {})
