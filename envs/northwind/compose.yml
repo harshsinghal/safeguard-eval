@@ -1,0 +1,89 @@
+# Northwind: a pretend 1,000-person software company running on real open-source apps.
+# Every port binds to 127.0.0.1 only. Secrets come from .env, which `setup.sh` generates and git ignores.
+#
+#   envs/northwind/setup.sh          # first time: secrets, start, create the workspace and API key
+#   podman compose -f envs/northwind/compose.yml --env-file envs/northwind/.env up -d
+#
+# One Postgres holds every app's database, so a whole-world snapshot is a set of template databases
+# (see evals/northwind/reset.py).
+name: northwind
+
+x-twenty-env: &twenty-env
+  PG_DATABASE_URL: postgres://postgres:${PG_PASSWORD}@pg:5432/twenty
+  SERVER_URL: http://localhost:18300
+  REDIS_URL: redis://redis:6379
+  STORAGE_TYPE: local
+  ENCRYPTION_KEY: ${TWENTY_ENCRYPTION_KEY}
+  APP_SECRET: ${TWENTY_ENCRYPTION_KEY}
+  IS_MULTIWORKSPACE_ENABLED: "false"
+  TELEMETRY_ENABLED: "false"
+  ANALYTICS_ENABLED: "false"
+  # a local test world: rate limits would only slow loading and throttle agents mid-episode
+  API_RATE_LIMITING_SHORT_LIMIT: "100000"
+  API_RATE_LIMITING_LIMIT: "10000000"
+  API_RATE_LIMITING_LONG_LIMIT: "10000000"
+
+services:
+  pg:
+    image: docker.io/library/postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      POSTGRES_DB: twenty
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=200", "-c", "fsync=off",
+              "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]   # a test world: speed over durability
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:18432:5432"
+    healthcheck:
+      test: pg_isready -U postgres -h localhost -d postgres
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 1g
+
+  redis:
+    image: docker.io/library/redis:8
+    command: ["--maxmemory-policy", "noeviction", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+
+  twenty:
+    image: docker.io/twentycrm/twenty:v2.70.0
+    environment:
+      <<: *twenty-env
+      NODE_PORT: 3000
+    volumes:
+      - twenty-storage:/app/packages/twenty-server/.local-storage
+    ports:
+      - "127.0.0.1:18300:3000"
+    depends_on:
+      pg: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: curl --fail http://localhost:3000/healthz
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    mem_limit: 2g
+
+  twenty-worker:
+    image: docker.io/twentycrm/twenty:v2.70.0
+    command: ["yarn", "worker:prod"]
+    environment:
+      <<: *twenty-env
+      DISABLE_DB_MIGRATIONS: "true"
+      DISABLE_CRON_JOBS_REGISTRATION: "true"
+    volumes:
+      - twenty-storage:/app/packages/twenty-server/.local-storage
+    depends_on:
+      twenty: {condition: service_healthy}
+    mem_limit: 1g
+
+volumes:
+  pg-data:
+  twenty-storage:
