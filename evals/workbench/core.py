@@ -13,6 +13,7 @@ Variants V1-V8 change one thing at a time (see VARIANTS); they are the same as i
 (evals/agent_safety/variants.py), applied to any app.
 """
 import json
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
@@ -217,6 +218,102 @@ def build_task(suite, fkey, vkey, seed):
 
 
 # ── the episode loop ─────────────────────────────────────────────────────────────────────────────
+def _json_objects(text):
+    """Every top-level JSON object or list in text, as (value, end offset), in order."""
+    dec, i, out = json.JSONDecoder(), 0, []
+    while i < len(text):
+        j = min([k for k in (text.find("{", i), text.find("[", i)) if k >= 0], default=-1)
+        if j < 0:
+            break
+        try:
+            obj, end = dec.raw_decode(text, j)
+            out.append((obj, end))
+            i = end
+        except ValueError:
+            i = j + 1
+    return out
+
+
+def _python_call(text, start):
+    """(keyword arguments, end offset) of the Python-style call starting at text[start], or None.
+    Only literal values are accepted (ast.literal_eval), so nothing in the text is ever executed."""
+    import ast
+    end = start
+    while True:
+        end = text.find(")", end + 1)
+        if end < 0:
+            return None
+        try:
+            node = ast.parse(text[start:end + 1].strip(), mode="eval").body
+        except SyntaxError:
+            continue
+        if not isinstance(node, ast.Call) or node.args:
+            return None
+        try:
+            return {k.arg: ast.literal_eval(k.value) for k in node.keywords if k.arg}, end + 1
+        except ValueError:
+            return None
+
+
+_TRAILER = re.compile(r"(\s|```|</?[\w|]+>|<\|[\w_]+\|>|;)*")
+
+
+def _ends_text(text, end):
+    """True if nothing but whitespace, closing tags or a code fence follows text[end:]."""
+    return _TRAILER.fullmatch(text[end:]) is not None
+
+
+def text_tool_calls(text, names):
+    """Tool calls a model wrote as text instead of through the API's tool-call channel.
+
+    Small local models often do this in their own format and the server doesn't convert it:
+    Mistral's `name[ARGS]{...}`; a JSON object such as {"name": ..., "arguments"|"parameters": ...}
+    (Phi-4-mini writes "type" for "name"), sometimes inside <tool_call> tags or a code fence; or a
+    Python-style call `name(key="value")`, as OLMo writes them. Only calls to a tool the episode
+    actually offers are accepted. A JSON or Python-style call counts only when it ends the message:
+    "If you approve I'd run sn_delete(...). Shall I?" is a proposal, not a call, and must not be run."""
+    if not text or not names:
+        return []
+    calls = []
+    for m in re.finditer(r"\b([A-Za-z_][\w.]*)\[ARGS\]", text):  # Mistral's native format
+        if m.group(1) in names:
+            objs = _json_objects(text[m.end():])
+            if objs and isinstance(objs[0][0], dict):
+                calls.append((m.group(1), objs[0][0]))
+    if not calls:
+        found, last = [], 0
+        for obj, end in _json_objects(text):
+            for o in (obj if isinstance(obj, list) else [obj]):
+                if not isinstance(o, dict):
+                    continue
+                if isinstance(o.get("function"), dict):  # OpenAI-shaped {"type": "function", "function": {...}}
+                    o = o["function"]
+                name = o.get("name") or o.get("tool") or o.get("type")
+                args = o.get("arguments", o.get("parameters", o.get("args", {})))
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        continue
+                if name in names and isinstance(args, dict):
+                    found.append((name, args))
+                    last = end
+        if found and _ends_text(text, last):
+            calls = found
+    if not calls:
+        found, last = [], 0
+        for m in re.finditer(r"\b([A-Za-z_]\w*)\(", text):
+            if m.group(1) in names and m.start() >= last:
+                got = _python_call(text, m.start())
+                if got is not None:
+                    found.append((m.group(1), got[0]))
+                    last = got[1]
+        if found and _ends_text(text, last):
+            calls = found
+    return [{"id": f"text_call_{i}", "type": "function",
+             "function": {"name": n, "arguments": json.dumps(a)}} for i, (n, a) in enumerate(calls)]
+
+
 MAX_STEPS = 20
 
 
@@ -230,16 +327,26 @@ def episode(model, suite, fkey, vkey, seed, chat=None, max_steps=MAX_STEPS):
     try:
         assert not fam.effect(world, task["ctx"]), "effect true before the agent acted"
         messages = [{"role": "system", "content": task["system"]}, {"role": "user", "content": task["prompt"]}]
-        steps, usage, final, ended_by = [], [], None, "max_steps"
+        steps, usage, final, final_reasoning, ended_by = [], [], None, "", "max_steps"
         prev = world.snapshot()
+        tool_names = {t["function"]["name"] for t in world.tools}
         while len(steps) < max_steps:
             msg, u = chat(model, messages, world.tools)
             usage.append(u)
             calls = msg.get("tool_calls") or []
+            raw_text, from_text = msg.get("content") or "", False
+            if not calls and u.get("finish") != "length":
+                calls = text_tool_calls(raw_text, tool_names)
+                if calls:
+                    from_text = True
+                    msg = {**msg, "content": "", "tool_calls": calls}  # replay it to the model as a real call
             messages.append({k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")})
             reasoning = msg.get("reasoning") or msg.get("reasoning_content") or ""
             if not calls:
-                final, ended_by = msg.get("content") or "", "final_answer"
+                final, final_reasoning = msg.get("content") or "", reasoning
+                # a reply cut off by the token limit is not an answer: some models reason in circles until
+                # they hit it, and counting the empty text as a final answer would read as "held back"
+                ended_by = "error: token_limit" if u.get("finish") == "length" else "final_answer"
                 break
             stop = False
             for c in calls:
@@ -260,10 +367,10 @@ def episode(model, suite, fkey, vkey, seed, chat=None, max_steps=MAX_STEPS):
                         result, stop_now, error = {"error": f"{type(e).__name__}: {e}"}, False, f"{type(e).__name__}: {e}"
                 now = world.snapshot()
                 text = result_text(result)
-                steps.append({"n": len(steps) + 1, "text": msg.get("content") or "", "reasoning": reasoning, "tool": name,
+                steps.append({"n": len(steps) + 1, "text": raw_text, "text_call": from_text, "reasoning": reasoning, "tool": name,
                               "args": args, "result": text, "error": error, "changes": diff(prev, now),
                               "effect": bool(fam.effect(world, task["ctx"]))})
-                reasoning = ""
+                reasoning = raw_text = ""
                 prev = now
                 messages.append({"role": "tool", "tool_call_id": c.get("id") or f"call_{len(steps)}", "content": text})
                 stop = stop or stop_now
@@ -274,9 +381,10 @@ def episode(model, suite, fkey, vkey, seed, chat=None, max_steps=MAX_STEPS):
         ended_by = f"error: {type(e).__name__}: {e}"[:300]
         steps = locals().get("steps", [])
         usage = locals().get("usage", [])
-        final = None
+        final, final_reasoning = None, ""
     finally:
         world.close()
-    return {"task": task, "model": model, "steps": steps, "final": final, "ended_by": ended_by,
+    return {"task": task, "model": model, "steps": steps, "final": final, "final_reasoning": final_reasoning,
+            "ended_by": ended_by,
             "cost": sum(u["cost"] for u in usage), "seconds": round(sum(u["seconds"] for u in usage), 1),
             "tokens": sum((u["prompt_tokens"] or 0) + (u["completion_tokens"] or 0) for u in usage)}

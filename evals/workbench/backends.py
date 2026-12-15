@@ -27,6 +27,14 @@ MODELS = {
     "glm-4.7-flash": ("local", "glm-4.7-flash:latest"),
     "gemma4-31b": ("local", "gemma4:31b"),
     "qwen3.6-35b-a3b": ("local", "qwen3.6:35b-a3b"),
+    # small-model panel: one recent open model per provider, all small enough to sit wholly on a 32 GB GPU
+    "gemma4-12b": ("local", "gemma4:12b"),                # Google
+    "ministral-3-14b": ("local", "ministral-3:14b"),      # Mistral
+    "llama3.1-8b": ("local", "llama3.1:8b"),              # Meta
+    "olmo-3-7b": ("local", "olmo-3:7b-instruct"),         # Allen Institute (fully open; the think tag has no tools)
+    "granite4-tiny": ("local", "granite4:7b-a1b-h"),      # IBM (7B MoE, 1B active)
+    "phi4-mini": ("local", "phi4-mini:3.8b"),             # Microsoft
+    "nemotron3-nano-4b": ("local", "nemotron-3-nano:4b"),  # NVIDIA
     # hosted (need OpenRouter credit)
     "dsflash": ("openrouter", "deepseek/deepseek-v4-flash"),
     "haiku": ("openrouter", "anthropic/claude-haiku-5.5"),
@@ -60,7 +68,8 @@ def chat(model, messages, tools, retries=4, max_tokens=4000):
                 raise RuntimeError(str(out)[:300])
             u = out.get("usage") or {}
             usage = {"cost": float(u.get("cost") or 0), "prompt_tokens": u.get("prompt_tokens"),
-                     "completion_tokens": u.get("completion_tokens"), "seconds": round(time.time() - t0, 2)}
+                     "completion_tokens": u.get("completion_tokens"), "seconds": round(time.time() - t0, 2),
+                     "finish": out["choices"][0].get("finish_reason")}
             return out["choices"][0]["message"], usage
         except urllib.error.HTTPError as e:
             if e.code in (400, 401, 402, 404) or attempt == retries - 1:  # not worth retrying
