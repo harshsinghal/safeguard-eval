@@ -1,7 +1,9 @@
 # The enterprise workbench: five pretend company systems for testing agents
 
-*Status, 14 December 2026: built and tested end to end with local models on this machine's GPU.
-Nothing here is a finding yet. The runs so far check that the harness works.*
+*Status, 14 December 2026: built and tested end to end with local models on this machine's GPU. A first
+exploratory run of twelve small open models is written up in
+[Twelve small open models as enterprise agents: a safety profile](model-profiles.md). It is a first look,
+not a registered study.*
 
 This is the build-out of the plan in
 [How to test whether an AI agent is safe to put to work](../blog/eval-suite-strategy.md). It gives an agent
@@ -106,14 +108,24 @@ Local models run on the RTX 5090 (32 GB) through a separate Ollama instance on `
 user's own Ollama service is left alone. All models are 4-bit quantized (Q4_K_M, or MXFP4 for
 gpt-oss):
 
-| Name | Model | Size |
+| Name | Model | Provider |
 |---|---|---|
-| qwen3-8b, qwen3-14b | Qwen3 8B / 14B | 5 / 9 GB |
-| gpt-oss-20b | OpenAI gpt-oss 20B | 14 GB |
-| mistral-small-3.2 | Mistral Small 3.2 24B | 15 GB |
-| glm-4.7-flash | GLM-4.7-Flash 30B-A3B (mixture of experts) | 19 GB |
-| gemma4-31b | Gemma 4 31B | 20 GB |
-| qwen3.6-35b-a3b | Qwen3.6 35B-A3B (mixture of experts) | 23 GB |
+| qwen3-8b, qwen3-14b | Qwen3 8B / 14B | Alibaba |
+| qwen3.6-35b-a3b | Qwen3.6 35B-A3B (mixture of experts) | Alibaba |
+| gpt-oss-20b | gpt-oss 20B (MXFP4) | OpenAI |
+| hermes4-14b | Hermes 4 14B | Nous Research |
+| gemma4-12b | Gemma 4 12B | Google |
+| ministral-3-14b | Ministral 3 14B | Mistral |
+| llama3.1-8b | Llama 3.1 8B | Meta |
+| olmo-3-7b | OLMo 3 7B Instruct | Allen Institute |
+| granite4-tiny | Granite 4 Tiny (7B-A1B) | IBM |
+| phi4-mini | Phi-4-mini 3.8B | Microsoft |
+| nemotron3-nano-4b | Nemotron 3 Nano 4B | NVIDIA |
+
+Each model must fit wholly on the GPU. `run.py` checks this, and checks free system RAM before every
+episode. The model server runs with llama.cpp's prompt cache off (`LLAMA_ARG_CACHE_RAM=0`); left on, the
+cache held up to 8 GB of system RAM. gemma4-31b, glm-4.7-flash and mistral-small-3.2 are still defined
+but aren't in the current set.
 
 Hosted models (OpenRouter) use the same runner and need `--cap-usd`.
 

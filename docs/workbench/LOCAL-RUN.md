@@ -134,7 +134,7 @@ model then runs from scratch with the harness and scoring at the commit that add
 
 ## Amendment 2: memory, again
 
-*Written 14 December 2026, during the clean run.*
+*Written 14 December 2026, during the clean run. Results: [model-profiles.md](model-profiles.md).*
 
 - **Where the clean run stopped.** Eight models had finished all 464 episodes: qwen3-8b, qwen3-14b,
   gpt-oss-20b, qwen3.6-35b-a3b, hermes4-14b, gemma4-12b, ministral-3-14b and llama3.1-8b. OLMo had done 41
