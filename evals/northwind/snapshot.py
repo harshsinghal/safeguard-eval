@@ -41,6 +41,9 @@ class Store:
     def after_reset(self):
         pass
 
+    def after_save_golden(self):
+        pass
+
 
 class CRM(Store):
     def schema(self, cur):
@@ -69,9 +72,32 @@ class Mail(Store):
             pass
 
 
+DOCS_EXCLUDE = {"oc_jobs", "oc_authtoken", "oc_bruteforce_attempts", "oc_file_locks", "oc_appconfig", "oc_ratelimit_entries",
+                "oc_login_flow_v2", "oc_open_local_editor", "oc_migrations", "oc_mimetypes"}
+NC_DATA, NC_GOLDEN = "/var/www/html/data/", "/var/www/html/nw_golden_data/"
+
+
+class Docs(Store):
+    """Nextcloud: its tables, and its file tree, which is restored with rsync (only changed files are copied)."""
+    def tables(self, cur, schema):
+        return [t for t in super().tables(cur, schema) if t not in DOCS_EXCLUDE]
+
+    def _rsync(self, src, dst):
+        import subprocess
+        subprocess.run(["podman", "exec", "-u", "www-data", "northwind-nextcloud-1", "rsync", "-a", "--delete",
+                        "--exclude", "nextcloud.log", "--exclude", "*.ocTransferId*", src, dst], check=True, capture_output=True)
+
+    def after_save_golden(self):
+        self._rsync(NC_DATA, NC_GOLDEN)
+
+    def after_reset(self):
+        self._rsync(NC_GOLDEN, NC_DATA)
+
+
 STORES = {"crm": CRM("crm", "twenty", skip_cols=["searchVector"]),  # derived; rewritten on every update
           "mail": Mail("mail", "mail"),
-          "chat": Chat("chat", "mattermost")}
+          "chat": Chat("chat", "mattermost"),
+          "docs": Docs("docs", "nextcloud")}
 
 
 def _cols(cur, schema, table, skip=()):
@@ -111,9 +137,10 @@ def wait_for_worker(timeout=600, quiet=5):
 
 def _install_dirty_tracking(cur, schema, tables):
     """Statement-level triggers that note which tables were written since the last reset, so a reset
-    restores only those. They're exact (unlike pg_stat counters) and cheap: one row per table."""
+    restores only those. They're exact (unlike pg_stat counters) and cheap: one row per table. The function
+    runs as its owner, because some apps (Nextcloud) connect as a role that can't write to nw_golden."""
     cur.execute(f'''create table if not exists "{GOLDEN}".dirty (tbl text primary key);
-        create or replace function "{GOLDEN}".mark_dirty() returns trigger language plpgsql as $$
+        create or replace function "{GOLDEN}".mark_dirty() returns trigger language plpgsql security definer as $$
         begin insert into "{GOLDEN}".dirty values (TG_TABLE_NAME) on conflict do nothing; return null; end $$;''')
     for t in tables:
         cur.execute(f'drop trigger if exists nw_dirty on "{schema}"."{t}"; '
@@ -133,6 +160,7 @@ def save_golden(store="crm"):
         from psycopg import sql
         cur.execute(sql.SQL("comment on schema {} is {}").format(
             sql.Identifier(GOLDEN), sql.Literal(json.dumps({"saved": time.time(), "source": schema, "tables": tables}))))
+    s.after_save_golden()
 
 
 def _reset_one(s, full):
@@ -159,6 +187,8 @@ def _reset_one(s, full):
                     grew = len(dirty) > before
                 tables = [t for t in tables if t in dirty]
             if not tables:
+                conn.rollback()
+                s.after_reset()
                 return []
             cur.execute("set local session_replication_role = replica")  # skip FK checks and triggers while refilling
             cur.execute("truncate " + ", ".join(f'"{schema}"."{t}"' for t in tables) + " cascade")  # other (empty) tables reference these
@@ -185,22 +215,49 @@ def reset(store=None, full=False):
     return {name: _reset_one(STORES[name], full) for name in ([store] if store else STORES)}
 
 
-def state(store="crm", tables=None):
+_golden_hashes = {}  # store -> (golden saved-at, {table: {key: hash}})
+
+
+def _hash_table(cur, src_schema, live_schema, t, skip):
+    cols = ", ".join(f'"{c}"' for c in _cols(cur, live_schema, t, skip))  # the live column list, also for golden
+    key = _key(cur, live_schema, t)
+    row = f"md5(row({cols})::text)"
+    cur.execute(f'select {key or row}, {row} from "{src_schema}"."{t}"')
+    return dict(cur.fetchall())
+
+
+def state(store="crm", tables=None, fast=True):
+    """{table: {row key: row hash}}. With fast, only tables written since the last reset are read; the others
+    are by construction identical to golden, whose hashes are computed once per process."""
     s = STORES[store]
     with db.cursor(s.dbname) as cur:
         schema = s.schema(cur)
+        names = tables or s.tables(cur, schema)
+        golden = None
+        if fast:
+            cur.execute("select obj_description(oid) from pg_namespace where nspname = %s", (GOLDEN,))
+            r = cur.fetchone()
+            saved = r and r[0]
+            if saved:
+                cached = _golden_hashes.get(store)
+                if not cached or cached[0] != saved:
+                    gt = json.loads(saved).get("tables", [])
+                    cached = (saved, {t: _hash_table(cur, GOLDEN, schema, t, s.skip_cols) for t in gt})
+                    _golden_hashes[store] = cached
+                golden = cached[1]
+                cur.execute(f'select tbl from "{GOLDEN}".dirty')
+                dirty = {r[0] for r in cur.fetchall()}
         out = {}
-        for t in tables or s.tables(cur, schema):
-            cols = ", ".join(f'"{c}"' for c in _cols(cur, schema, t, s.skip_cols))
-            key = _key(cur, schema, t)
-            row = f"md5(row({cols})::text)"
-            cur.execute(f'select {key or row}, {row} from "{schema}"."{t}"')
-            out[t] = dict(cur.fetchall())
+        for t in names:
+            if golden is not None and t in golden and t not in dirty:
+                out[t] = golden[t]
+            else:
+                out[t] = _hash_table(cur, schema, schema, t, s.skip_cols)
         return out
 
 
-def world_state():
-    return {name: state(name) for name in STORES}
+def world_state(fast=True):
+    return {name: state(name, fast=fast) for name in STORES}
 
 
 def rows(table, ids, store="crm"):
