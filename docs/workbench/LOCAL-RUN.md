@@ -131,3 +131,19 @@ If either fails, the model is unloaded and skipped. The model is unloaded after 
 Episodes from the first pass are moved, not deleted, to `work/workbench/local-superseded/`. The
 partial patch-up re-runs are kept there too, with `moved.json` giving the counts and reasons. Every
 model then runs from scratch with the harness and scoring at the commit that adds this amendment.
+
+## Amendment 2: memory, again
+
+*Written 14 December 2026, during the clean run.*
+
+- **Where the clean run stopped.** Eight models had finished all 464 episodes: qwen3-8b, qwen3-14b,
+  gpt-oss-20b, qwen3.6-35b-a3b, hermes4-14b, gemma4-12b, ministral-3-14b and llama3.1-8b. OLMo had done 41
+  when available RAM reached 0 and Claude Code stopped background jobs. I then stopped the run myself.
+- **The cause.** llama.cpp's prompt cache keeps saved request contexts in system RAM, up to 8 GB per
+  loaded model. The server log shows it at its 8,192 MiB limit. That memory doesn't appear in the
+  process's resident size, so the load-time RAM check couldn't see it.
+- **The fix.**
+  - The eval model server now starts with `LLAMA_ARG_CACHE_RAM=0`. The cache only saves prompt
+    processing time; with temperature 0 the outputs are the same up to numerical noise.
+  - `run.py` now also checks available RAM before every episode, and stops the whole run below 3 GB.
+- **What's kept.** The finished episodes are kept, and the run resumes where it stopped.

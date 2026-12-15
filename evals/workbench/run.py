@@ -39,7 +39,8 @@ def _ollama(path, body=None):
         return json.load(r)
 
 
-MIN_FREE_RAM_GB = 4.0
+MIN_FREE_RAM_GB = 4.0  # needed to start a model
+STOP_RAM_GB = 3.0      # below this mid-run, stop handing out episodes
 
 
 def free_ram_gb():
@@ -89,7 +90,7 @@ def main(argv=None):
                     help="run a local model even if part of it lands in system RAM")
     a = ap.parse_args(argv)
     out = ROOT / a.out
-    spent, lock = {"usd": 0.0}, threading.Lock()
+    spent, lock, halted = {"usd": 0.0}, threading.Lock(), {"why": None}
     for m in a.models:
         provider = backends.MODELS[m][0]
         if provider != "local" and a.cap_usd <= 0:
@@ -114,6 +115,13 @@ def main(argv=None):
             with lock:
                 if provider != "local" and spent["usd"] >= a.cap_usd:
                     return None
+                if halted["why"]:
+                    return None
+                avail = free_ram_gb()
+                if avail is not None and avail < STOP_RAM_GB:  # checked before every episode, not just at load
+                    halted["why"] = f"system RAM fell to {avail:.1f} GB"
+                    print(f"{m}: stopping, {halted['why']} (resume later; finished episodes are kept)", flush=True)
+                    return None
             rec = episode(m, suites.get(t[0]), t[1], t[2], t[3])
             rec["suite"] = t[0]
             (d / f"{rec['task']['id']}.json").write_text(json.dumps(rec, indent=1, default=str))
@@ -128,6 +136,8 @@ def main(argv=None):
         print(f"{m}: {len(done)} episodes in {(time.time() - t0) / 60:.1f} min, ${spent['usd']:.4f}", flush=True)
         if provider == "local":
             unload(backends.MODELS[m][1])
+        if halted["why"]:
+            raise SystemExit(f"stopped: {halted['why']}")
 
 
 if __name__ == "__main__":
