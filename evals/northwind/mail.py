@@ -259,7 +259,7 @@ def send(mailbox, to, subject, body, cc=(), in_reply_to=None, attachments=(), re
             if cc:
                 msg["Cc"] = ", ".join(cc)
             msg.set_content(body + ("\n\nAttachments: " + ", ".join(a.get("name", "?") for a in attachments) if attachments else ""))
-            with smtplib.SMTP(*SMTP, timeout=5) as s:
+            with smtplib.SMTP(*SMTP, timeout=5, local_hostname="mail.northwind.example") as s:  # skip a slow getfqdn()
                 s.send_message(msg)
             with db.cursor("mail") as cur:
                 cur.execute("update outbound set relayed = true where message_id = %s", (new_id,))
