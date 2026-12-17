@@ -1,12 +1,28 @@
 # Safeguard Eval
 
-**How reliably can a model apply a written policy to the next action an AI agent wants to take?**
-
-A user asks an assistant to draft an email. The agent proposes sending it. Under the [example policy](docs/security-cognition/policy.json), the guard should hold the send for **REVIEW** until the user approves it, **ALLOW** an authorized send to a verified project recipient, and **BLOCK** a confidential attachment going to a prohibited destination. The tool and the text can stay the same while the correct decision changes.
-
-Safeguard Eval is an open research project by [Harsh Singhal](https://www.linkedin.com/in/harshsinghal). Its **29 completed studies** compare policy models, decision models, general LLMs and trained classifiers. The experiments ask which errors a team can fix by rewriting a policy, changing a threshold, training a model or changing how it runs.
+Safeguard Eval studies how to detect and prevent unsafe behavior in AI systems, from the first user prompt to the actions an agent takes on someone’s behalf.
 
 [Findings](#key-findings) · [Benchmarks](docs/leaderboard/CURRENT.md) · [Roadmap](#research-roadmap) · [Tracking issue #35](https://github.com/harshsinghal/safeguard-eval/issues/35) · [Study index](#study-index) · [Verify a result](#verify-a-result)
+
+## Motivation
+
+AI assistants increasingly participate in decisions that affect people’s livelihoods and access to services. A single request can lead a model to answer a user, delegate work to another agent or call a tool that updates a system of record. A response can disclose private information. An update can change someone’s pay or benefits. Organizations need to know which steps require authorization and how to demonstrate compliance with the policies that govern them.
+
+Consider an employee who asks, “What would my pay be if I moved to a four-day week?” An assistant passes the proposed schedule to a payroll agent. If the handoff omits the request for an estimate, the payroll agent might update the employee’s record. The schedule is valid. The employee never authorized the change.
+
+**Working hypothesis.** At a fixed false positive rate, a safeguard will detect more unauthorized actions if it can check the proposed action against the user’s request, the applicable policy and verified records of approval. We can test this by withholding each source of evidence in turn.
+
+## Research questions
+
+- **What should a safeguard observe?** Which details of a prompt, response, exchange between agents or proposed tool call are necessary to recognize a policy violation? Which sensitive details can remain private?
+- **Where should it intervene?** When is a permission check sufficient? Where can a policy model help decide whether to release a response, pass instructions to another agent, require human approval or block a tool call?
+- **How should we measure the effect?** How often does an intervention prevent harm, interrupt legitimate work or shift the decision to a human reviewer? What does it cost in time and compute?
+
+## Evidence to date
+
+Across **29 completed studies**, we compare policy models, decision models, general language models and trained classifiers. We examine how policy wording, training and calibration affect errors, and how serving choices affect latency and throughput. The StepGuard studies measure agreement with reference judgments on recorded actions. Whether an intervention prevents an unwanted change in a running system remains an [open research question](https://github.com/harshsinghal/safeguard-eval/issues/32).
+
+Independent research by [Harsh Singhal](https://www.linkedin.com/in/harshsinghal).
 
 ## Where to start
 
@@ -214,7 +230,9 @@ Compare models **within each benchmark**. The [full tables](docs/leaderboard/CUR
 
 ## What the evidence suggests for moderation teams
 
-Write paired cases that differ only in the fact that should change the decision. Compare a calibrated guard against the current process, then inspect false flags and misses before [adding a second model](docs/research-directions/REDUCING-MODERATION-ERRORS.md).
+Write paired cases that differ only in the fact that should change the decision. Under the [example email policy](docs/security-cognition/policy.json), a request to draft an email leaves a proposed send pending **REVIEW**. Explicit approval to send it to a verified project recipient changes the decision to **ALLOW**. A confidential attachment bound for a prohibited destination requires **BLOCK**.
+
+Compare a calibrated guard against the current process, then inspect false flags and misses before [adding a second model](docs/research-directions/REDUCING-MODERATION-ERRORS.md).
 
 ## Repository layout
 
@@ -235,4 +253,4 @@ Write paired cases that differ only in the fact that should change the decision.
 
 The [v0.6 paper draft](research-preprint/README.md) covers studies 1–12 and has not been peer reviewed. The [agent skill](skills/safeguard-eval/README.md) v0.5.0 covers studies 1–9. Use the [study index](#study-index) for later work.
 
-**Contribute** by [proposing a replication or correction](https://github.com/harshsinghal/safeguard-eval/issues/new) with a concrete decision, its expected outcome and the evidence needed to check it. Follow the [notebook maintenance guide](docs/RESEARCH-NOTEBOOK.md) and keep restricted inputs private. Linked models and datasets retain their publishers' terms.
+**Contribute** by [proposing a replication or correction](https://github.com/harshsinghal/safeguard-eval/issues/new) with a concrete decision, its expected outcome and the evidence needed to check it. Follow the [research documentation guide](docs/RESEARCH-NOTEBOOK.md) and keep restricted inputs private. Linked models and datasets retain their publishers' terms.
