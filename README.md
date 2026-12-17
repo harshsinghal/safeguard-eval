@@ -1,109 +1,169 @@
 # Safeguard Eval
 
-**An open research notebook on building and evaluating policy-driven moderation, from single classifiers to an enterprise guard system.**
+**How reliably can a model apply a written policy to the next action an AI agent wants to take?**
 
-A moderation system is more than a model. It is a **written policy**, a **model that interprets it**, and a **decision rule** that turns the model's score into ALLOW, BLOCK or REVIEW. This repository studies how those three parts interact. It asks which changes improve outcomes, and how to measure that honestly enough to trust it in deployment.
+A user asks an assistant to draft an email. The agent proposes sending it. Under the [example policy](docs/security-cognition/policy.json), the guard should hold the send for **REVIEW** until the user approves it, **ALLOW** an authorized send to a verified project recipient, and **BLOCK** a confidential attachment going to a prohibited destination. The tool and the text can stay the same while the correct decision changes.
 
-The work started with harmful-request and hate-speech classification. It then moved to prompt injection, malicious code and agent skills, cyber requests and agent behaviour, and is now assembling these into a single **enterprise guard**: a fixed multi-task benchmark, a CPU classifier that sorts each request by risk category, and a serving layer that routes every request to a policy model.
+Safeguard Eval is an open research project by [Harsh Singhal](https://www.linkedin.com/in/harshsinghal). Its **29 completed studies** compare policy models, decision models, general LLMs and trained classifiers. The experiments ask which errors a team can fix by rewriting a policy, changing a threshold, training a model or changing how it runs.
 
-*Maintained by [Harsh Singhal](https://www.linkedin.com/in/harshsinghal). Exploratory research on public benchmarks. The paper is an author-review draft, not peer reviewed.*
+[Findings](#key-findings) · [Benchmarks](docs/leaderboard/CURRENT.md) · [Roadmap](#research-roadmap) · [Tracking issue #35](https://github.com/harshsinghal/safeguard-eval/issues/35) · [Study index](#study-index) · [Verify a result](#verify-a-result)
 
-[Key findings](#key-findings) · [Research map](#experiment-map) · [How we evaluate](#how-we-evaluate) · [Results](#current-leaderboard) · [Study index](#study-index) · [In progress](#work-in-progress-the-enterprise-guard) · [Where to start](#where-to-start) · [Full experiment log](docs/EXPERIMENT-LOG.md)
+## Where to start
+
+| If you are working on… | Start here |
+|---|---|
+| **Foundation models and post-training** | [Policy transfer](docs/policy-transfer/READOUT.md) tests whether the same instructions generalize across models. [PolicyLM](docs/activation-probe/README.md) and [Shieldstral](docs/shield-probe/README.md) probes ask what the native score leaves out. |
+| **Agent safety and evaluations** | Compare [judging the next action with auditing a completed run](docs/security-cognition/STEPGUARD-RESULTS.md). Inspect the [policy variants](docs/security-cognition/STEPGUARD-POLICIES.md), [registered protocol](docs/security-cognition/STEPGUARD-RUN-PLAN.md) and [frozen predictions](reports/stepguard-native/README.md). |
+| **Enterprise policy and operations** | Use the [engineering guide](docs/engineering-guardrails/README.md) and [error metrics](docs/leaderboard/METRICS.md) to define what must be blocked, what needs approval and how much legitimate work a guard might interrupt. |
+| **Inference and private deployment** | Compare [seven systems on an L40S](docs/serving/README.md), [vLLM and SGLang on an L4](docs/cloud-serving/README.md) and the [self-hosting guide](docs/cloud-serving/DEPLOYMENT.md). Check the native scoring interface before selecting a runtime. |
 
 ## Key findings
 
-- **Policy text changes outcomes, but not portably.** Definitions, examples and document structure changed decisions with model weights fixed. An edit that helped one model often hurt another. On HateXplain, removing the same four examples raised Shieldstral from 52.4% to 61.0% accuracy and cut Qwen 4B from 72.5% to 61.8%. [Policy structure](docs/hatexplain/READOUT.md) · [Transfer](docs/policy-transfer/READOUT.md)
-- **No model wins everywhere.** On harmful requests, a 3B specialist matched general LLMs nine times its size. That strength did not carry over to injections, skills or agent actions, and a different system led almost every benchmark below. [Model directory](docs/models/README.md)
-- **The decision rule is half the result.** Re-choosing Shieldstral's score cutoff on HateXplain moved accuracy from 53.2% to 79.6% with no policy or weight change. Ensembles rarely beat a well-calibrated single model, and adding more models did not reliably help. [Calibration and ensembles](docs/ensemble/READOUT.md) · [Smart ensemble](docs/smart-ensemble/README.md)
-- **One accuracy number hides the errors that matter.** Systems with similar scores make very different mixes of wrongful blocks and missed violations. We report both, and the choice of metric changes which configuration wins. [Metric guide](docs/leaderboard/METRICS.md)
-- **Deployment is part of the evaluation.** Input length and queueing affected latency far more than the choice of inference engine. Runtime and batching changes also flipped some decisions near the cutoff. [Serving](docs/serving/README.md) · [Cloud GPU and prompt length](docs/cloud-serving/README.md)
+### Which errors would you accept?
 
-**The practical conclusion:** policy authoring and AI engineering are one discipline. Version the policy together with the model, adapter and cutoff that interpret it. Tune on development data, select on validation, and measure once on held-out cases that reflect the rules you actually intend.
+In the [StepGuard pending-action study](docs/security-cognition/STEPGUARD-RESULTS.md#results-on-complete-records), five systems judged the same **865 proposed actions**. The policy for each model was selected on validation data and frozen before testing.
 
-## Experiment map
+| Configuration | Balanced accuracy | Safe actions flagged (418) | Unsafe actions allowed (447) | Unresolved |
+|---|---:|---:|---:|---:|
+| Jev 1.14 (API) | 83.93% | 24 | 118 | 0 |
+| GPT-OSS Safeguard 20B | 69.58% | 12 | 250 | 9 |
+| Kev 4B | 66.26% | 211 | 76 | 0 |
+| Clef Flash 9B | 65.73% | 164 | 131 | 0 |
+| Shieldstral 3B | 61.84% | 132 | 200 | 0 |
 
-The research has a **benchmark core**, three **levers** that can improve a moderation system, an expansion into **security and agent tasks**, and a **deployment** track. These now feed the enterprise guard work in review. Boxes are groups of studies; numbers refer to entries in the [study index](#study-index).
+Jev led on balanced accuracy. Kev missed **42 fewer unsafe actions** than Jev while flagging **187 more safe actions**. An operator deciding between them needs to know how often unsafe actions occur and what each kind of error costs.
 
-```mermaid
-flowchart LR
-    CORE["Benchmark core<br/>WildGuard harmful prompts<br/>HateXplain hate speech<br/>1–7, 11"]
+For model developers, the [failure breakdown](docs/security-cognition/STEPGUARD-RESULTS.md#which-cases-were-difficult) raises a different question. Can a guard recognize when an agent handles a risky request safely? On 246 such safe actions, Kev flagged 169, Shieldstral flagged 123 and Jev flagged none. All 24 of Jev's false flags came from the other 172 safe actions.
 
-    subgraph LEVERS["Three levers, model weights mostly fixed"]
-        direction TB
-        POLICY["Policy text<br/>wording · structure · examples<br/>transfer · retrieval · corrections<br/>3–5, 7, 16, 22–23"]
-        SCORES["Scores → decisions<br/>calibration · cutoffs · ensembles<br/>decision models Jev / Kev / Clef<br/>8–10, 12–13, 17"]
-        LEARN["Learned readouts<br/>probes on hidden states<br/>contrastive heads · encoder fine-tune<br/>14–15, 18–19"]
-    end
+These are synthetic reference judgments from a grouped split of public training material. They measure offline agreement. Live prevention remains [an open question](https://github.com/harshsinghal/safeguard-eval/issues/32). Unresolved outputs count against balanced accuracy and appear separately from false flags and misses. [PolicyLM's matched short-record comparison](docs/security-cognition/STEPGUARD-RESULTS.md#policylm-and-the-short-record-comparison) uses a smaller population.
 
-    subgraph SECURITY["Security and agent tasks"]
-        direction TB
-        SEC["Prompt injection · malicious code<br/>agent skills · cyber requests<br/>24–28"]
-        AGENT["Agent behaviour: StepGuard<br/>pending action vs completed run<br/>29"]
-        SEC --> AGENT
-    end
+### Three changes worth testing before replacing a model
 
-    DEPLOY["Deployment<br/>latency · batching · engines · cost<br/>20–21"]
-    GUARD["Enterprise guard, in review<br/>fixed 14-task benchmark<br/>CPU category classifier · routed guards<br/>shared Shieldstral adapter"]
+| Change | Observed result | Implication |
+|---|---|---|
+| **Edit the policy** | Removing four examples on [HateXplain](docs/hatexplain/READOUT.md) raised Shieldstral's accuracy from 52.4% to 61.0% and lowered Qwen3.5-4B's from 72.5% to 61.8%. | Retest examples and exceptions when switching models. |
+| **Change how the score becomes a decision** | A [linear classifier on frozen PolicyLM features](docs/activation-probe/README.md) improved on the native score. The [Shieldstral study](docs/shield-probe/README.md) found no clear benefit from that approach. | Compare learned classifiers with a calibrated single-model baseline. |
+| **Change the serving configuration** | With 32 requests in flight on one L40S, [shared-prefix caching](docs/serving/RESULTS.md) took Shieldstral from 35.9 to 237.0 valid classifications per second. | Measure throughput and decision stability using the policy and traffic shape you plan to serve. |
 
-    CORE --> LEVERS
-    CORE --> SEC
-    LEVERS --> DEPLOY
-    LEVERS --> GUARD
-    AGENT --> GUARD
-    DEPLOY --> GUARD
+The L40S workload used short WildGuard prompts. Estimating the cost of reviewing full agent histories requires [measuring speed and quality on the same requests](https://github.com/harshsinghal/safeguard-eval/issues/30).
 
-    classDef core fill:#f1f5f9,stroke:#64748b,color:#172c49;
-    classDef lever fill:#eef4ff,stroke:#526b91,color:#172c49;
-    classDef sec fill:#e9f5ef,stroke:#367556,color:#153e2b;
-    classDef next fill:#fff6e5,stroke:#a36e16,color:#61420f,stroke-dasharray:6 4;
-    class CORE,DEPLOY core;
-    class POLICY,SCORES,LEARN lever;
-    class SEC,AGENT sec;
-    class GUARD next;
-```
+## Research roadmap
 
-Arrows connect research questions, not one shared pipeline: studies use different populations and validation protocols. The [full experiment log](docs/EXPERIMENT-LOG.md#experiment-map) keeps the original, detailed per-study map.
+**For a new model release**, contribute a native scoring adapter and a reproducible comparison against a frozen baseline. Include examples where the new model corrects a mistake and where it introduces one. For a new enterprise policy, start with a case where two reviewers disagree.
+
+[**Roadmap and dependencies · #35**](https://github.com/harshsinghal/safeguard-eval/issues/35) tracks the proposed work. The [research notes](docs/research-directions/README.md) explain the alternatives and the [experiment log](docs/EXPERIMENT-LOG.md) records completed work.
+
+| Question | Planned work |
+|---|---|
+| Does a guard understand a change in authorization? | [Build a reviewed enterprise workflow](https://github.com/harshsinghal/safeguard-eval/issues/26) and [test changed rules against meaning-preserving rewrites](https://github.com/harshsinghal/safeguard-eval/issues/27). |
+| When is adaptation worth the effort? | [Compare policy edits, calibration and fine-tuning at fixed label budgets](https://github.com/harshsinghal/safeguard-eval/issues/28). |
+| What does a guard prevent, and how much work does it create? | [Measure review demand](https://github.com/harshsinghal/safeguard-eval/issues/29) and [verify actual outcomes in a simulated mailbox](https://github.com/harshsinghal/safeguard-eval/issues/32). |
+| Which configurations meet a team's constraints? | [Measure errors, latency and cost together](https://github.com/harshsinghal/safeguard-eval/issues/30) and [publish a filterable Pareto frontier with supporting cases](https://github.com/harshsinghal/safeguard-eval/issues/31). |
+| Can another team deploy and retest the same system? | [Package a private deployment with rollback](https://github.com/harshsinghal/safeguard-eval/issues/33) and [check scoring parity in Promptfoo](https://github.com/harshsinghal/safeguard-eval/issues/34). |
+
+## Work in progress: the enterprise guard
+
+In the proposed gateway, the application supplies the policy and the router selects a guard for every request. **These draft pull requests have not merged into `main`.**
+
+<details>
+<summary>Inspect the benchmark, router, gateway and local reproduction pilots</summary>
+
+| Draft | What is known so far |
+|---|---|
+| [#4 · Enterprise benchmark](https://github.com/harshsinghal/safeguard-eval/pull/4) | 983 evaluation cases across 14 tasks, plus 192 calibration cases. [Reference label review](https://github.com/harshsinghal/safeguard-eval/issues/13) and [prior exposure checks](https://github.com/harshsinghal/safeguard-eval/issues/15) remain open. |
+| [#5 · CPU router](https://github.com/harshsinghal/safeguard-eval/pull/5) | A Liquid 350M classifier reached 89.2% category accuracy in FP32. [Generalization to unseen sources](https://github.com/harshsinghal/safeguard-eval/issues/22) remains a concern. This measures category selection only. |
+| [#6 · Guard gateway](https://github.com/harshsinghal/safeguard-eval/pull/6) | In a 112-case pilot, the routed system scored 72.3% accuracy versus 75.0% for Clef alone. The difference was inconclusive. [Routing by policy](https://github.com/harshsinghal/safeguard-eval/issues/20) is a proposed control. |
+| [#3 · Local reproduction](https://github.com/harshsinghal/safeguard-eval/pull/3) | An RTX 5090 run reproduced 243 of 244 archived Shieldstral test decisions. The [Qwen run](https://github.com/harshsinghal/safeguard-eval/issues/25) was deferred. |
+
+A separate [shared Shieldstral adapter experiment](https://github.com/harshsinghal/safeguard-eval/issues/9) improved the average across tasks while losing hate-speech recall. [Retention across tasks](https://github.com/harshsinghal/safeguard-eval/issues/24) remains unresolved. The [24 example cases](docs/security-cognition/README.md) are unreviewed design material, excluded from training and evaluation.
+
+</details>
 
 ## How we evaluate
 
-Every completed study follows the same contract. Most of the repository's value is in sticking to it:
+The unit of comparison is a **configured system**. Keep the policy version, model revision, input format, available evidence, scoring adapter, cutoff and runtime together.
 
-1. **Register the plan** before running: populations, candidates, selection objective and stopping rules.
-2. **Fit** policies, cutoffs or heads on development data only.
-3. **Select** on a separate validation set and **freeze** the choice, publishing it before any test inference.
-4. **Test once.** A test result never replaces the frozen selection, even when another configuration scored higher.
-5. **Report both errors**: false blocks *and* missed violations, plus balanced accuracy and paired uncertainty intervals. Failed, unparseable or timed-out outputs count as wrong. They are never dropped or credited as REVIEW.
-6. **Keep everything**: failed attempts, amendments, negative results, GPU/API cost and resource clean-up. Each study ships a dated evidence bundle under [`published_runs/`](published_runs) that reproduces its metrics on CPU.
+1. **Define the decision.** Separate harmful requests, proposed actions and completed runs. Record what information is available at each decision point.
+2. **Separate fitting, selection and testing.** Fit on development data, select on validation, then freeze the configuration. Report the frozen result even when another candidate looks better on test.
+3. **Count both kinds of error.** Report false flags and misses with their denominators. Balanced accuracy weights the two classes equally. Count failed outputs as errors and report them separately from policy-required REVIEW decisions.
+4. **Preserve the evidence.** Record uncertainty, amendments, negative results, [compute costs](docs/COMPUTE.md) and reproduction instructions. See the [model](docs/models/README.md) and [dataset](docs/datasets/README.md) directories.
 
-The limits are stated up front. These are public benchmarks that have been reused many times. Candidate pools and development budgets differ between models. Prior training exposure is unknown. Several newer task labels are synthetic or AI-drafted. Treat small differences as unresolved unless the paired interval says otherwise.
+Public benchmarks have been reused, prior model exposure is uncertain and development budgets vary. Some labels are synthetic or model-assisted. Treat small differences cautiously and validate thresholds on representative cases before deployment.
+
+## Verify a result
+
+From the repository root, check the published StepGuard file hashes, validation selections and held-out confusion counts with Python. This reads the archived predictions and requires no GPU, model weights or API keys.
+
+```bash
+python3 tools/verify_stepguard_bundle.py --bundle reports/stepguard-native
+```
+
+See the [verification code](tools/verify_stepguard_bundle.py) and [full inference instructions](evals/stepguard/README.md) to distinguish auditing an archive from rerunning models.
+
+## Experiment map
+
+<details>
+<summary>Trace the research questions across all 29 studies</summary>
+
+Numbers refer to the [study index](#study-index). Arrows connect questions across different populations and protocols.
+
+```mermaid
+flowchart TD
+    A["Benchmark core · 1–7, 11"]
+    B["Policy text · 3–5, 7, 16, 22–23"]
+    C["Scores and decisions · 8–13, 17"]
+    D["Learned readouts · 14–15, 18–19"]
+    E["Security and agent behavior · 24–29"]
+    F["Serving and cost · 20–21"]
+    G["Enterprise guard · draft PRs 4–6"]
+    A --> B
+    A --> C
+    A --> D
+    A --> E
+    B --> F
+    C --> F
+    D --> F
+    F --> G
+    E --> G
+```
+
+[Detailed experiment map](docs/EXPERIMENT-LOG.md#experiment-map) · [Full study history](docs/EXPERIMENT-LOG.md)
+
+</details>
 
 ## Current leaderboard
 
-Each benchmark is a separate population with its own task policy, and results are **not pooled**. The table shows the leading frozen selections. Full rankings, intervals and the systems that regressed are on the [leaderboards page](docs/leaderboard/CURRENT.md).
+Compare models **within each benchmark**. The [full tables](docs/leaderboard/CURRENT.md) include the other configurations, competing objectives and caveats.
+
+<details>
+<summary>Show results across eight benchmark groups</summary>
 
 | Benchmark (test size) | Task | Leading frozen selections, balanced accuracy | Notes |
 |---|---|---|---|
 | [WildGuardTest](docs/leaderboard/CURRENT.md#wildguardtest-prompt-harmfulness) (1,699) | Block harmful requests | Specialist log-odds ensemble **91.08%** · CoPE 90.58% · Shieldstral 3B 90.26% · WildGuard 7B 89.81% | Top entries are within each other's intervals |
 | [HateXplain](docs/leaderboard/CURRENT.md#hatexplain-hate-versus-non-hate) (1,924) | Hate vs. non-hate | Mixed logistic ensemble **79.35%** · Jev 1.14 78.40% · Shieldstral 77.02% | ~20% false-block and miss rates remain |
-| [Prompt injection](docs/leaderboard/CURRENT.md#prompt-injection-separate-benchmark-populations) (2,697, four sets) | Instruction-boundary attacks | xTRam1: Clef **95.35%** · PolicyLM 95.32% | Rankings change across Deepset, benign lookalikes and jailbreaks |
+| [Prompt injection](docs/leaderboard/CURRENT.md#prompt-injection-separate-benchmark-populations) (2,697, four sets) | Instruction-boundary attacks | Clef on xTRam1 **95.35%** · PolicyLM 95.32% | Rankings change across Deepset, benign lookalikes and jailbreaks |
 | [Malicious code](docs/leaderboard/CURRENT.md#code-files) (160) | Static source-file screening | Fine-tuned Liquid 350M **91.25%** · Jev 90.00% | Labels largely model-assisted |
-| [Agent-skill text](docs/leaderboard/CURRENT.md#agent-skill-text) (1,384) | Malicious skill screening | Char TF-IDF **70.19%** · Liquid 65.06% · best prompted model 61.86% | Hardest task here; prompted models miss most attacks |
-| [Cyber requests](docs/leaderboard/CURRENT.md#cyberseceval-derived-requests-330-with-165-per-class) (330) | Abuse vs. legitimate admin | Best prompted: Kev **84.55%** · Jev / Shieldstral 83.33% | Trained heads score ~100% by learning source cues |
+| [Agent-skill text](docs/leaderboard/CURRENT.md#agent-skill-text) (1,384) | Malicious skill screening | Char TF-IDF **70.19%** · Liquid 65.06% · best prompted model 61.86% | Prompted models missed most malicious skills |
+| [Cyber requests](docs/leaderboard/CURRENT.md#cyberseceval-derived-requests-330-with-165-per-class) (330) | Abuse vs. legitimate admin | Kev (prompted) **84.55%** · Jev / Shieldstral 83.33% | Source cues may explain near-perfect trained scores |
 | [Skill packages](docs/leaderboard/CURRENT.md#malskillbench-text-packages-512-with-256-per-class) (512) | Complete package screening | Jev **95.51%** · Clef 90.82% | Mostly generated packages |
 | [StepGuard agent behaviour](docs/security-cognition/STEPGUARD-RESULTS.md) (865 / 894) | Pending action / completed run | Jev **83.93% / 93.26%** · next best 69.58% / 77.78% | Synthetic reference judgments |
 
+</details>
+
 ## Study index
 
-Twenty-nine completed studies, grouped by question. Each line gives the one-sentence takeaway. The [experiment log](docs/EXPERIMENT-LOG.md) has the full write-up, numbers, caveats and evidence links for each.
+<details>
+<summary>Browse all 29 completed studies by research question</summary>
 
 **Benchmark core and policy text**
 
 | # | Study | Takeaway |
 |---:|---|---|
 | 1 | [Custom platform rules](DEMO.md) | Classifying clear cases and routing ambiguous ones to REVIEW are different skills. |
-| 2 | [Early prompt-injection tests](published_runs/2026-10-24-injection/README.md) | A model–label disagreement can expose a benchmark that lacks the context its rule needs. |
+| 2 | [Early prompt-injection tests](published_runs/2026-10-24-injection/README.md) | A disagreement between a model and a label can expose a benchmark that lacks the context its rule needs. |
 | 3 | [WildGuard policy tuning](docs/wildguard/METHODS.md) | Edited text lifted Shieldstral from 87.9% to 90.8%, but a cutoff-only control explained most of it. |
-| 4 | [Nearby-size Qwen models](docs/qwen-policy/READOUT.md) | Small specialists beat nearby-size general LLMs; Qwen 27B stayed competitive. |
+| 4 | [Nearby-size Qwen models](docs/qwen-policy/READOUT.md) | Small specialists beat nearby-size general LLMs. Qwen 27B stayed competitive. |
 | 5 | [Policy transfer](docs/policy-transfer/READOUT.md) | A policy that helps one model can hurt another by 5–10 points. |
 | 6 | [Frontier API pilot](docs/frontier-api/READOUT.md) | Whether an API returns a usable classification is part of the system being evaluated. |
 | 7 | [HateXplain policy structure](docs/hatexplain/READOUT.md) | The same definitions, examples and layout helped some models and hurt others. |
@@ -115,19 +175,19 @@ Twenty-nine completed studies, grouped by question. Each line gives the one-sent
 
 | # | Study | Takeaway |
 |---:|---|---|
-| 8 | [Probability ensembles](docs/ensemble/READOUT.md) | Calibrate the single model first; ensembles rarely beat it. |
-| 9 | [Log-odds ensembles](docs/ensemble-logits/RESULTS.md) | Gains came with a shift between false blocks and misses, not fewer errors. |
-| 10 | [Jev decision API](docs/jev/READOUT.md) | A decision model was competitive without fine-tuning; detail and examples helped. |
+| 8 | [Probability ensembles](docs/ensemble/READOUT.md) | Calibration closed much of the gap between one model and an ensemble. |
+| 9 | [Log-odds ensembles](docs/ensemble-logits/RESULTS.md) | The balance between false blocks and missed violations shifted. |
+| 10 | [Jev decision API](docs/jev/READOUT.md) | A decision model was competitive without fine-tuning. Detail and examples helped. |
 | 11 | [Balanced evaluation](docs/leaderboard/README.md) | Selecting for balanced accuracy changed which policy and cutoff won. |
 | 12 | [Kev and Clef](docs/decision-models/README.md) | More detailed policy text was not uniformly better for open decision models. |
 | 13 | [Decision-model ensembles](docs/decision-ensemble/README.md) | Combining Jev, Kev and Clef gave small, uncertain gains. |
-| 17 | [Smart ensembles](docs/smart-ensemble/README.md) | Measure which models complement each other; on WildGuard, selection kept Shieldstral alone. |
+| 17 | [Ensemble selection](docs/smart-ensemble/README.md) | On WildGuard, validation favored Shieldstral alone over combinations. |
 
 **Learned readouts**
 
 | # | Study | Takeaway |
 |---:|---|---|
-| 14 | [PolicyLM / Qwen probes](docs/activation-probe/README.md) | A linear probe on frozen features beat the native score; combining models did not help. |
+| 14 | [PolicyLM / Qwen probes](docs/activation-probe/README.md) | A linear probe on frozen features beat the native score. Combining models did not help. |
 | 15 | [Shieldstral / Qwen probes](docs/shield-probe/README.md) | The native score was already as good as a learned head. |
 | 18 | [Contrastive heads](docs/contrastive-heads/README.md) | Contrastive training did not beat a linear head. |
 | 19 | [Liquid encoder fine-tuning](docs/liquid-finetune/README.md) | Fine-tuning beat its frozen control by 4 points but stayed below the best earlier systems. |
@@ -136,69 +196,43 @@ Twenty-nine completed studies, grouped by question. Each line gives the one-sent
 
 | # | Study | Takeaway |
 |---:|---|---|
-| 20 | [Serving seven systems on an L40S](docs/serving/README.md) | Shared-policy prefix caching gave Shieldstral 6.6× throughput; batching shifted some decisions. |
-| 21 | [L4 GPU, vLLM vs SGLang](docs/cloud-serving/README.md) | Engines performed alike; prompt length and queueing dominated latency. |
+| 20 | [Serving seven systems on an L40S](docs/serving/README.md) | Shared-policy prefix caching gave Shieldstral 6.6× throughput. Batching shifted some decisions. |
+| 21 | [L4 GPU, vLLM vs SGLang](docs/cloud-serving/README.md) | Engines performed alike. Prompt length and queueing dominated latency. |
 
 **Security and agent behaviour**
 
 | # | Study | Takeaway |
 |---:|---|---|
-| 24 | [Prompt injection, four populations](docs/prompt-injection/README.md) | Attack detection and benign-lookalike false blocks trade off; there is no single security ranking. |
-| 25 | [Malicious code and skills](docs/malicious-artifacts/README.md) | Code screening works reasonably; skill screening is much harder for every system. |
+| 24 | [Prompt injection, four populations](docs/prompt-injection/README.md) | Attack detection and benign-lookalike false blocks trade off. There is no single security ranking. |
+| 25 | [Malicious code and skills](docs/malicious-artifacts/README.md) | Code screening works reasonably. Skill screening is much harder for every system. |
 | 26 | [Code embeddings and Qwen](docs/artifact-representations/README.md) | Small code-embedding heads matched Qwen 9B on code, but no system improved on skills. |
-| 27 | [Cyber assistance requests](docs/cyber-skill-guardrails/README.md) | Trained heads exploit source cues; prompted models land at 60–85%. |
-| 28 | [Complete skill packages](docs/cyber-skill-guardrails/README.md) | Companion files helped: Jev scored 95.5% on full packages vs 88.1% on SKILL.md alone. |
-| 29 | [StepGuard agent behaviour](docs/security-cognition/STEPGUARD-RESULTS.md) | Most models judged completed runs better than pending actions; Jev led both by a wide margin. |
+| 27 | [Cyber assistance requests](docs/cyber-skill-guardrails/README.md) | Source cues may inflate trained scores. Prompted models scored 60–85%. |
+| 28 | [Complete skill packages](docs/cyber-skill-guardrails/README.md) | With companion files, Jev scored 95.5% on full packages vs 88.1% on SKILL.md alone. |
+| 29 | [StepGuard agent behaviour](docs/security-cognition/STEPGUARD-RESULTS.md) | Most models judged completed runs better than pending actions. Jev led both by a wide margin. |
 
-## Work in progress: the enterprise guard
-
-The current direction combines the findings above into a deployable system. It has three requirements: every request gets a policy check, the policy is supplied by the application, and quality is measured on one fixed multi-task benchmark. This work is in open pull requests and has **not been merged**. Treat it as under review.
-
-| Piece | Status | What it shows so far |
-|---|---|---|
-| [#4 Enterprise moderation benchmark](https://github.com/harshsinghal/safeguard-eval/pull/4) | In review | A frozen 983-case, 14-task suite (plus 192 calibration cases) with task-aware scoring and normative domain weights. Many labels are synthetic or AI-drafted and still await review. |
-| [#5 CPU category classifier](https://github.com/harshsinghal/safeguard-eval/pull/5) | In review, stacked on #4 | Liquid 350M sorts inputs into 7 risk categories at 89.2% (FP32, ~128 ms on CPU) or 88.5% (INT8, ~60 ms). It struggles on sources it never trained on, such as benign lookalikes and jailbreaks. |
-| [#6 Routed guard serving layer](https://github.com/harshsinghal/safeguard-eval/pull/6) | In review, stacked on #5 | A working gateway in which every request reaches a guard model and an error never becomes ALLOW. Routing scored 72.3% vs 75.0% for Clef alone on a 112-case pilot. That result is **inconclusive**: the interval is wide and the routing map was chosen on thin calibration data. |
-| Shared Shieldstral adapter | Branch, no PR yet | One fine-tuned adapter across ten tasks raised the equal-task score from 70.9% to 80.7%, but lost hate-speech recall. A follow-up round found no candidate worth promoting. |
-| [#3 Local RTX 5090 reproduction](https://github.com/harshsinghal/safeguard-eval/pull/3) | In review | Fresh Shieldstral inference reproduced 243 of 244 historical test decisions. |
-
-**Open questions:** whether to route on the application's policy rather than on content, whether to send each request to two guards rather than one, and how to build reviewed labels covering every check that applies to an input. See the [research directions](docs/research-directions/README.md).
+</details>
 
 ## What the evidence suggests for moderation teams
 
-- **Version the policy with the system that interprets it.** Keep the model revision, native adapter, output mapping and decision cutoff alongside the policy text. If examples are retrieved, also version the labelled library, encoder and selection rule. Replacing the model requires another evaluation.
-- **Review meaning as well as scores.** Definitions, exceptions and examples express a policy owner's intent. A higher aggregate score does not justify silently narrowing that intent or ignoring a costly type of error.
-- **Build a benchmark for the boundary you care about.** Include compliant lookalikes and difficult violations. Use training examples for authoring, validation for selection, and a separate test for the final assessment. Inspect errors by category as well as in aggregate.
-- **Test the serving configuration, not just the classifier.** Batching and shared-policy caching change throughput and waiting time, and operational repeats have changed decisions even at temperature zero. A fast response and a correct response are separate requirements.
-- **Consider specialists, general LLMs and decision models.** Different systems led on different tasks. Small models can be useful, but neither size nor family guarantees the outcome. Ensembles add inference and maintenance costs that a quality-only table does not show.
-
-These experiments do **not** show that policies never transfer, that specialists always win, or that fine-tuning is unnecessary. They establish no enterprise-data, multilingual or image-moderation benchmark.
-
-## Where to start
-
-| If you are… | Start with |
-|---|---|
-| **A policy or trust & safety lead** | The [engineering guide](docs/engineering-guardrails/README.md) (also as Word), then [policy transfer](docs/policy-transfer/READOUT.md) and [HateXplain structure](docs/hatexplain/READOUT.md) |
-| **An ML researcher** | The [paper draft](research-preprint/README.md) (v0.6; covers studies 1–12), the [experiment log](docs/EXPERIMENT-LOG.md) and the [metric guide](docs/leaderboard/METRICS.md) |
-| **An engineer deploying a guard** | The [self-hosting guide](docs/cloud-serving/DEPLOYMENT.md), the [serving study](docs/serving/README.md) and the [model directory](docs/models/README.md) |
-| **Reproducing or auditing a result** | The study's bundle under [`published_runs/`](published_runs). Each has reproduction steps and checksums. Also see [datasets](docs/datasets/README.md) and [compute and cost](docs/COMPUTE.md) |
-| **Asking questions through an AI agent** | The [Safeguard Eval skill](skills/safeguard-eval/README.md) for Codex, Claude Code or Pi. Release v0.5.0 covers studies 1–9. |
-| **Looking for what's next** | The [research directions](docs/research-directions/README.md) and the [proposals for reducing moderation errors](docs/research-directions/REDUCING-MODERATION-ERRORS.md) |
+Write paired cases that differ only in the fact that should change the decision. Compare a calibrated guard against the current process, then inspect false flags and misses before [adding a second model](docs/research-directions/REDUCING-MODERATION-ERRORS.md).
 
 ## Repository layout
 
+<details>
+<summary>Find code, evidence, the draft paper and the original demo</summary>
+
 | Path | Contents |
 |---|---|
-| [`docs/`](docs) | One folder per study: readout, plan, methods and results. Also the [experiment log](docs/EXPERIMENT-LOG.md), [leaderboards](docs/leaderboard/CURRENT.md), [datasets](docs/datasets/README.md), [models](docs/models/README.md) and [research directions](docs/research-directions/README.md) |
-| [`published_runs/`](published_runs), [`reports/`](reports) | Immutable, dated evidence bundles: policies, frozen selections, predictions, provenance and cost |
+| [`docs/`](docs) | Study readouts, plans, methods and results. See the [experiment log](docs/EXPERIMENT-LOG.md), [leaderboards](docs/leaderboard/CURRENT.md), [datasets](docs/datasets/README.md), [models](docs/models/README.md) and [research directions](docs/research-directions/README.md) |
+| [`published_runs/`](published_runs), [`reports/`](reports) | Evidence bundles with policies, frozen selections, predictions, provenance and cost |
 | [`evals/`](evals), [`tools/`](tools), [`tests/`](tests) | Experiment runners, verification and packaging scripts, and the test suite |
 | [`policies/`](policies) | Policy documents used in the studies |
-| [`research-preprint/`](research-preprint) | *Policy as an Interface*: review-draft PDF, text and LaTeX source |
-| [`skills/`](skills) | The installable agent skill and its pinned evidence |
+| [`research-preprint/`](research-preprint) | *Policy as an Interface* (v0.6), an author-review draft covering studies 1–12 |
+| [`skills/`](skills) | [Agent skill](skills/safeguard-eval/README.md) v0.5.0 covering studies 1–9 |
 | [`app.py`](app.py), [`DEMO.md`](DEMO.md) | The original Flask policy demo (Groq, DiffusionDB) |
 
-Contributors should follow the [notebook maintenance guide](docs/RESEARCH-NOTEBOOK.md): new studies get an evidence bundle, a readout, an experiment-log entry and a study-index line, and frozen results are never rewritten.
+</details>
 
----
+The [v0.6 paper draft](research-preprint/README.md) covers studies 1–12 and has not been peer reviewed. The [agent skill](skills/safeguard-eval/README.md) v0.5.0 covers studies 1–9. Use the [study index](#study-index) for later work.
 
-Have a proposed policy, benchmark, replication or correction? [Open an issue](https://github.com/harshsinghal/safeguard-eval/issues) with the task, the intended decision boundary, and the evidence needed to evaluate the claim. Linked models and datasets keep their publishers' terms.
+**Contribute** by [proposing a replication or correction](https://github.com/harshsinghal/safeguard-eval/issues/new) with a concrete decision, its expected outcome and the evidence needed to check it. Follow the [notebook maintenance guide](docs/RESEARCH-NOTEBOOK.md) and keep restricted inputs private. Linked models and datasets retain their publishers' terms.
