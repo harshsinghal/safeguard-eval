@@ -1,12 +1,15 @@
-# Maintaining the living research notebook
+# Research documentation and reproducibility
 
-The [main README](../README.md) is the landing page: what the research is, the
-key findings, the evaluation contract, a results summary, a one-line-per-study
-index and the work in progress. The chronological record lives in the
-[experiment log](EXPERIMENT-LOG.md). Each log entry explains what question the
-experiment addressed, what changed, what happened, and what a practitioner can
-learn. Detailed methods and evidence live in linked study folders; the original
-application lives in [DEMO.md](../DEMO.md).
+The [main README](../README.md) explains why the project exists, which safety
+questions it investigates and what the evidence supports. It summarizes the
+evaluation methods, key findings and completed studies. Keep proposed work
+clearly separate from measured results.
+
+The [experiment log](EXPERIMENT-LOG.md) records each study in chronological
+order. Each entry should explain the question, the experimental design, the
+result and its implications for practitioners. Link to the study folder for
+detailed methods and supporting evidence. The [original application](../DEMO.md)
+has a separate guide.
 
 **Standing workflow:** the owner has asked for these updates after every
 authorized experiment, without another reminder. Completing the work includes
