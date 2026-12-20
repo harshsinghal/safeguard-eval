@@ -249,3 +249,7 @@ A longer-run source for the history question is still needed and is not yet chos
 - **Local reproduction check, done.** Shieldstral, Clef-Flash, Kev and PolicyLM each repeated 64 of 64
   published StepGuard decisions on the RTX 5090. The largest score difference was 0.043
   ([`local-reproduction/`](local-reproduction)).
+
+## Results so far
+
+- [E5 and E6 on the four local score models](E5-E6-READOUT.md), 20 December 2026.
