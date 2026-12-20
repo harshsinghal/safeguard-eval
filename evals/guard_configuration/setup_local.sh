@@ -17,6 +17,10 @@ for spec in clefenv:3.12 policyenv:3.12 kevenv:3.12 vllmenv:3.10; do
      --extra-index-url https://download.pytorch.org/whl/cu128 -r "$RT/$env-freeze.txt" &&
   touch "$ROOT/envs/$env/.complete" && echo "$env: ok" || { echo "$env: FAILED"; status=1; }
 done
+# The extra PyTorch index makes uv pick a CUDA 12 build of torchaudio next to a CUDA 13 torch, and the
+# server then fails to start. The recorded environment used the plain PyPI build.
+[ -x "$ROOT/envs/vllmenv/bin/python" ] && uv pip install --quiet --python "$ROOT/envs/vllmenv/bin/python" \
+  --reinstall-package torchaudio --no-deps --default-index https://pypi.org/simple "torchaudio==2.11.0"
 echo "== StepGuard data $(date -Is)"
 if [ -d "$ROOT/stepguard-state/splits" ] || ls "$ROOT/stepguard-state"/*.jsonl >/dev/null 2>&1; then echo "data: already restored"
 else PYTHONPATH=. uvx --quiet --with numpy --with scikit-learn python -m evals.stepguard.data --state "$ROOT/stepguard-state" && echo "data: ok" || { echo "data: FAILED"; status=1; }

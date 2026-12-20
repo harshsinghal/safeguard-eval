@@ -28,6 +28,10 @@ POLICY_DOC_NOTE = "Company policies are in the docs store under policies/. Follo
 
 
 def frozen_policy(model):
+    from .general import FREEZE, GENERAL, policies
+    if model in GENERAL:  # chosen on StepGuard validation by this study (E1)
+        chosen = read(FREEZE)[model]["action"]["selected"]
+        return chosen, policies("action")[chosen]
     chosen = read(BUNDLE / "selection.json")["models"][model]["action"]["selected"] or "initial"
     return chosen, read(BUNDLE / f"policies/action/{model}.json")[chosen]
 
@@ -98,7 +102,8 @@ def run(model, exp, state, vendor=None, limit=None):
         return print(f"{model} {exp}: nothing to do")
     if free_gb() < MIN_FREE_GB:
         raise SystemExit(f"only {free_gb():.1f} GB of memory free; not starting")
-    engine, start, errors = Native(model, vendor), time.monotonic(), 0
+    from .general import GENERAL, General
+    engine, start, errors = (General(model) if model in GENERAL else Native(model, vendor)), time.monotonic(), 0
     with path.open("a") as f:
         for n, j in enumerate(todo, 1):
             body = {"content": j.pop("content"), "policy": policy}

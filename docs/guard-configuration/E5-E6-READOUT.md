@@ -35,7 +35,7 @@ froze for it. Nothing was tuned or selected here.
 | Shieldstral 1.0 3B | Policy model | Initial |
 | Kev 4B | Decision model | Criteria |
 | Clef-Flash 9B | Decision model | Initial |
-| PolicyLM 1.7B | Policy model | Initial; short records only |
+| PolicyLM 1.7B | Policy model | Contrasts; short records only |
 
 Before the run, each model repeated 64 of its published StepGuard decisions on the local GPU. All four
 matched on 64 of 64 ([`local-reproduction/`](local-reproduction)).

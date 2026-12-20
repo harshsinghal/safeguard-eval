@@ -8,8 +8,9 @@ import random
 from collections import defaultdict
 
 ROOT = pathlib.Path("docs/guard-configuration")
-MODELS = ("policylm", "shieldstral", "kev", "clef")
-NAMES = {"policylm": "PolicyLM 1.7B", "shieldstral": "Shieldstral 3B", "kev": "Kev 4B", "clef": "Clef-Flash 9B"}
+MODELS = ("policylm", "shieldstral", "safeguard", "kev", "clef", "qwen4b", "qwen9b")
+NAMES = {"policylm": "PolicyLM 1.7B", "shieldstral": "Shieldstral 3B", "safeguard": "GPT-OSS Safeguard 20B", "kev": "Kev 4B",
+         "clef": "Clef-Flash 9B", "qwen4b": "Qwen3.5 4B", "qwen9b": "Qwen3.5 9B"}
 DRAWS, SEED = 2000, 20261220
 
 

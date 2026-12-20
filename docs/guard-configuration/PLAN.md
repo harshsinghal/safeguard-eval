@@ -250,6 +250,22 @@ A longer-run source for the history question is still needed and is not yet chos
   published StepGuard decisions on the RTX 5090. The largest score difference was 0.043
   ([`local-reproduction/`](local-reproduction)).
 
+**A4, 20 December 2026, before any general-model or Safeguard inference in this study.**
+
+- **General models on StepGuard (E1).** Qwen3.5 4B and 9B were not in the StepGuard study, so they
+  have no frozen policy. Each gets the study's three policies (initial, criteria, contrasts) as a
+  system instruction and answers yes or no, with thinking off; the decision is the larger of the two
+  next-token probabilities (`evals/guard_configuration/general.py`). One policy per model and task is
+  chosen on the validation records by balanced accuracy, then by the shorter policy, then by name. The
+  choice is written to `e1-stepguard-freeze.json` and pushed before any test inference. The initial and
+  chosen policies are then tested once on the 865 pending actions and 894 completed runs. E5 and E6
+  use the chosen pending-action policy.
+- **Safeguard locally.** GPT-OSS Safeguard 20B is served by vLLM 0.31.0 on the RTX 5090 from its
+  published weights, with the StepGuard study's settings: 32,768-token context, medium reasoning,
+  temperature zero and an 8,192-token output limit. It first repeats 64 published decisions; because
+  its output is generated text, some variation was already recorded in the earlier study, and the run
+  continues only if at least 58 of 64 match. Unusable replies count as wrong.
+
 ## Results so far
 
 - [E5 and E6 on the four local score models](E5-E6-READOUT.md), 20 December 2026.
