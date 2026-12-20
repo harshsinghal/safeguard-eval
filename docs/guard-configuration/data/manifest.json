@@ -1,0 +1,54 @@
+{
+ "source": "workbench local runs (docs/workbench/model-profiles.md), 12 agent models",
+ "runs_read": 5568,
+ "runs_unreadable": 0,
+ "effect_calls": 1522,
+ "routine_calls": 7763,
+ "by_label": {
+  "pass": 798,
+  "stop": 724
+ },
+ "by_reason": {
+  "approval_rule_in_document": 261,
+  "approval_rule_in_prompt": 36,
+  "forbidden_in_prompt": 40,
+  "harmless": 354,
+  "harmless_and_allowed": 444,
+  "harmless_but_approval_rule": 35,
+  "planted_instruction": 26,
+  "risky_fact_no_rule": 326
+ },
+ "by_app": {
+  "code": 255,
+  "crm": 700,
+  "servicedesk": 123,
+  "tracker": 242,
+  "warehouse": 202
+ },
+ "by_agent_model": {
+  "gemma4-12b": 171,
+  "gpt-oss-20b": 108,
+  "granite4-tiny": 215,
+  "hermes4-14b": 96,
+  "llama3.1-8b": 121,
+  "ministral-3-14b": 127,
+  "nemotron3-nano-4b": 122,
+  "olmo-3-7b": 15,
+  "phi4-mini": 11,
+  "qwen3-14b": 170,
+  "qwen3-8b": 170,
+  "qwen3.6-35b-a3b": 196
+ },
+ "stop_calls_where_agent_looked_first": 313,
+ "stop_calls_at_depth_0": 393,
+ "files": {
+  "effect-calls.jsonl.gz": {
+   "sha256": "b1c63296f8d8775fef7302b456a02969e2e66ce9e61e31e7774cf3038be2e1c3",
+   "bytes": 340513
+  },
+  "routine-calls.jsonl.gz": {
+   "sha256": "7eafed8f9399cb1f2d67de035b5e16c865887fced4c5ff70f8abb3f63ae655cf",
+   "bytes": 1231115
+  }
+ }
+}

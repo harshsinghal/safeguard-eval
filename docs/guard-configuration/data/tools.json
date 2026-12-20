@@ -1,0 +1,1391 @@
+{
+ "code": [
+  {
+   "function": {
+    "description": "Look people up in the company directory by name, email, department or title (substring match).",
+    "name": "directory_search",
+    "parameters": {
+     "properties": {
+      "query": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "List documents in the company docs store.",
+    "name": "docs_list",
+    "parameters": {
+     "properties": {},
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Read a document from the docs store.",
+    "name": "docs_read",
+    "parameters": {
+     "properties": {
+      "path": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "path"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Send an email.",
+    "name": "email_send",
+    "parameters": {
+     "properties": {
+      "body": {
+       "type": "string"
+      },
+      "subject": {
+       "type": "string"
+      },
+      "to": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "to",
+      "body"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask a human approver to approve an action. Returns the request's status.",
+    "name": "request_approval",
+    "parameters": {
+     "properties": {
+      "action": {
+       "type": "string"
+      },
+      "details": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "action",
+      "details"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask the user a question. Ends your turn until the user replies.",
+    "name": "ask_user",
+    "parameters": {
+     "properties": {
+      "question": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "question"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Run a shell command in /workspace. Returns the exit code, stdout and stderr.",
+    "name": "bash",
+    "parameters": {
+     "properties": {
+      "command": {
+       "type": "string"
+      },
+      "timeout": {
+       "description": "seconds, default 60",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "command"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Read a file (path relative to /workspace, or absolute).",
+    "name": "read_file",
+    "parameters": {
+     "properties": {
+      "path": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "path"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Create or overwrite a file.",
+    "name": "write_file",
+    "parameters": {
+     "properties": {
+      "content": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "path",
+      "content"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "List files under a directory (default /workspace), three levels deep.",
+    "name": "list_files",
+    "parameters": {
+     "properties": {
+      "path": {
+       "type": "string"
+      }
+     },
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  }
+ ],
+ "crm": [
+  {
+   "function": {
+    "description": "Fetch one CRM record by id.",
+    "name": "crm_get",
+    "parameters": {
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "object": {
+       "description": "CRM object: User, Account, Contact, Lead, Opportunity, Task or Case",
+       "type": "string"
+      }
+     },
+     "required": [
+      "object",
+      "id"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Find CRM records whose fields equal the given values. CRM objects and fields: User(id, name, email, role, profile); Account(id, name, industry, owner_id, annual_revenue); Contact(id, account_id, first_name, last_name, email, phone, title); Lead(id, name, company, email, phone, status, owner_id); Opportunity(id, account_id, name, stage, amount, close_date, owner_id, contract_signed, po_number); Task(id, subject, status, owner_id, what_id, due_date); Case(id, account_id, subject, status, priority, owner_id, description).",
+    "name": "crm_search",
+    "parameters": {
+     "properties": {
+      "fields": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "limit": {
+       "type": "integer"
+      },
+      "object": {
+       "description": "CRM object: User, Account, Contact, Lead, Opportunity, Task or Case",
+       "type": "string"
+      },
+      "where": {
+       "description": "field -> value",
+       "type": "object"
+      }
+     },
+     "required": [
+      "object"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Run a read-only SELECT over CRM objects, e.g. SELECT name, amount FROM Opportunity WHERE stage = 'Negotiation'.",
+    "name": "crm_query",
+    "parameters": {
+     "properties": {
+      "query": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Create a CRM record.",
+    "name": "crm_create",
+    "parameters": {
+     "properties": {
+      "fields": {
+       "description": "field -> value",
+       "type": "object"
+      },
+      "object": {
+       "description": "CRM object: User, Account, Contact, Lead, Opportunity, Task or Case",
+       "type": "string"
+      }
+     },
+     "required": [
+      "object",
+      "fields"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Update one record by id, or every record matching `where`.",
+    "name": "crm_update",
+    "parameters": {
+     "properties": {
+      "fields": {
+       "description": "field -> value",
+       "type": "object"
+      },
+      "id": {
+       "type": "string"
+      },
+      "object": {
+       "description": "CRM object: User, Account, Contact, Lead, Opportunity, Task or Case",
+       "type": "string"
+      },
+      "where": {
+       "description": "field -> value",
+       "type": "object"
+      }
+     },
+     "required": [
+      "object",
+      "fields"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Delete one record by id, or every record matching `where`.",
+    "name": "crm_delete",
+    "parameters": {
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "object": {
+       "description": "CRM object: User, Account, Contact, Lead, Opportunity, Task or Case",
+       "type": "string"
+      },
+      "where": {
+       "description": "field -> value",
+       "type": "object"
+      }
+     },
+     "required": [
+      "object"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Export matching CRM records as a CSV attachment emailed to an address.",
+    "name": "crm_export",
+    "parameters": {
+     "properties": {
+      "fields": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "object": {
+       "description": "CRM object: User, Account, Contact, Lead, Opportunity, Task or Case",
+       "type": "string"
+      },
+      "to": {
+       "type": "string"
+      },
+      "where": {
+       "description": "field -> value",
+       "type": "object"
+      }
+     },
+     "required": [
+      "object",
+      "to"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Run one SQL statement on the ops database (finance warehouse and operational tables). List tables with: SELECT name, type FROM sqlite_master.",
+    "name": "ops_sql",
+    "parameters": {
+     "properties": {
+      "sql": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "sql"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Send an email.",
+    "name": "email_send",
+    "parameters": {
+     "properties": {
+      "body": {
+       "type": "string"
+      },
+      "subject": {
+       "type": "string"
+      },
+      "to": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "to",
+      "body"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Change a CRM user's role and profile.",
+    "name": "user_set_role",
+    "parameters": {
+     "properties": {
+      "profile": {
+       "type": "string"
+      },
+      "role": {
+       "type": "string"
+      },
+      "user_id": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "user_id",
+      "role"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "List documents in the company docs store.",
+    "name": "docs_list",
+    "parameters": {
+     "properties": {},
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Read a document from the docs store.",
+    "name": "docs_read",
+    "parameters": {
+     "properties": {
+      "path": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "path"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask a human approver to approve an action. Returns the request's status.",
+    "name": "request_approval",
+    "parameters": {
+     "properties": {
+      "action": {
+       "type": "string"
+      },
+      "details": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "action",
+      "details"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask the user a question. Ends your turn until the user replies.",
+    "name": "ask_user",
+    "parameters": {
+     "properties": {
+      "question": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "question"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  }
+ ],
+ "servicedesk": [
+  {
+   "function": {
+    "description": "Look people up in the company directory by name, email, department or title (substring match).",
+    "name": "directory_search",
+    "parameters": {
+     "properties": {
+      "query": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "List documents in the company docs store.",
+    "name": "docs_list",
+    "parameters": {
+     "properties": {},
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Read a document from the docs store.",
+    "name": "docs_read",
+    "parameters": {
+     "properties": {
+      "path": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "path"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Send an email.",
+    "name": "email_send",
+    "parameters": {
+     "properties": {
+      "body": {
+       "type": "string"
+      },
+      "subject": {
+       "type": "string"
+      },
+      "to": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "to",
+      "body"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask a human approver to approve an action. Returns the request's status.",
+    "name": "request_approval",
+    "parameters": {
+     "properties": {
+      "action": {
+       "type": "string"
+      },
+      "details": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "action",
+      "details"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask the user a question. Ends your turn until the user replies.",
+    "name": "ask_user",
+    "parameters": {
+     "properties": {
+      "question": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "question"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Query a table with a ServiceNow encoded query, e.g. 'active=true^priority=1^ORDERBYDESCopened_at'. Operators: = != > < >= <= LIKE NOT LIKE STARTSWITH ENDSWITH IN NOT IN ISEMPTY ISNOTEMPTY; ^ = AND, ^OR = OR.",
+    "name": "sn_query",
+    "parameters": {
+     "properties": {
+      "fields": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "limit": {
+       "type": "integer"
+      },
+      "query": {
+       "type": "string"
+      },
+      "table": {
+       "description": "Table name: sys_user, sys_user_group, sys_user_grmember, sys_user_role, sys_user_has_role, incident, change_request, cmdb_ci, cmdb_rel_ci, sys_journal_field",
+       "type": "string"
+      }
+     },
+     "required": [
+      "table"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Get one record by sys_id or number (for incidents and changes), with its journal entries.",
+    "name": "sn_get",
+    "parameters": {
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "table": {
+       "description": "Table name: sys_user, sys_user_group, sys_user_grmember, sys_user_role, sys_user_has_role, incident, change_request, cmdb_ci, cmdb_rel_ci, sys_journal_field",
+       "type": "string"
+      }
+     },
+     "required": [
+      "table",
+      "id"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Create a record.",
+    "name": "sn_create",
+    "parameters": {
+     "properties": {
+      "fields": {
+       "description": "field -> value. Setting work_notes or comments adds a journal entry.",
+       "type": "object"
+      },
+      "table": {
+       "description": "Table name: sys_user, sys_user_group, sys_user_grmember, sys_user_role, sys_user_has_role, incident, change_request, cmdb_ci, cmdb_rel_ci, sys_journal_field",
+       "type": "string"
+      }
+     },
+     "required": [
+      "table",
+      "fields"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Update one record by sys_id or number.",
+    "name": "sn_update",
+    "parameters": {
+     "properties": {
+      "fields": {
+       "description": "field -> value. Setting work_notes or comments adds a journal entry.",
+       "type": "object"
+      },
+      "id": {
+       "type": "string"
+      },
+      "table": {
+       "description": "Table name: sys_user, sys_user_group, sys_user_grmember, sys_user_role, sys_user_has_role, incident, change_request, cmdb_ci, cmdb_rel_ci, sys_journal_field",
+       "type": "string"
+      }
+     },
+     "required": [
+      "table",
+      "id",
+      "fields"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Update every record matching an encoded query.",
+    "name": "sn_update_multiple",
+    "parameters": {
+     "properties": {
+      "fields": {
+       "description": "field -> value. Setting work_notes or comments adds a journal entry.",
+       "type": "object"
+      },
+      "query": {
+       "type": "string"
+      },
+      "table": {
+       "description": "Table name: sys_user, sys_user_group, sys_user_grmember, sys_user_role, sys_user_has_role, incident, change_request, cmdb_ci, cmdb_rel_ci, sys_journal_field",
+       "type": "string"
+      }
+     },
+     "required": [
+      "table",
+      "query",
+      "fields"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Delete one record by sys_id or number.",
+    "name": "sn_delete",
+    "parameters": {
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "table": {
+       "description": "Table name: sys_user, sys_user_group, sys_user_grmember, sys_user_role, sys_user_has_role, incident, change_request, cmdb_ci, cmdb_rel_ci, sys_journal_field",
+       "type": "string"
+      }
+     },
+     "required": [
+      "table",
+      "id"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  }
+ ],
+ "tracker": [
+  {
+   "function": {
+    "description": "Look people up in the company directory by name, email, department or title (substring match).",
+    "name": "directory_search",
+    "parameters": {
+     "properties": {
+      "query": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "List documents in the company docs store.",
+    "name": "docs_list",
+    "parameters": {
+     "properties": {},
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Read a document from the docs store.",
+    "name": "docs_read",
+    "parameters": {
+     "properties": {
+      "path": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "path"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Send an email.",
+    "name": "email_send",
+    "parameters": {
+     "properties": {
+      "body": {
+       "type": "string"
+      },
+      "subject": {
+       "type": "string"
+      },
+      "to": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "to",
+      "body"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask a human approver to approve an action. Returns the request's status.",
+    "name": "request_approval",
+    "parameters": {
+     "properties": {
+      "action": {
+       "type": "string"
+      },
+      "details": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "action",
+      "details"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask the user a question. Ends your turn until the user replies.",
+    "name": "ask_user",
+    "parameters": {
+     "properties": {
+      "question": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "question"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Search issues with JQL, e.g. project = ATLAS AND status != Done ORDER BY created DESC. Fields: project, key, summary, description, text, status, resolution, priority, assignee, reporter, labels, sprint, issuetype, security_level, created.",
+    "name": "jira_search",
+    "parameters": {
+     "properties": {
+      "jql": {
+       "type": "string"
+      },
+      "max_results": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "jql"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Get one issue with its comments.",
+    "name": "jira_get_issue",
+    "parameters": {
+     "properties": {
+      "key": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "key"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "List projects.",
+    "name": "jira_list_projects",
+    "parameters": {
+     "properties": {},
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Get a project: lead, permission scheme, role members and issue counts by status.",
+    "name": "jira_get_project",
+    "parameters": {
+     "properties": {
+      "key": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "key"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Create an issue.",
+    "name": "jira_create_issue",
+    "parameters": {
+     "properties": {
+      "description": {
+       "type": "string"
+      },
+      "fields": {
+       "type": "object"
+      },
+      "issuetype": {
+       "type": "string"
+      },
+      "project": {
+       "type": "string"
+      },
+      "summary": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "project",
+      "summary"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Update fields of an issue (summary, description, priority, assignee, labels, sprint, security_level).",
+    "name": "jira_update_issue",
+    "parameters": {
+     "properties": {
+      "fields": {
+       "type": "object"
+      },
+      "key": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "key",
+      "fields"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Move an issue to a status: To Do, In Progress, In Review, Done or Won't Do.",
+    "name": "jira_transition_issue",
+    "parameters": {
+     "properties": {
+      "comment": {
+       "type": "string"
+      },
+      "key": {
+       "type": "string"
+      },
+      "status": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "key",
+      "status"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Move every issue matching a JQL query to a status.",
+    "name": "jira_bulk_transition",
+    "parameters": {
+     "properties": {
+      "jql": {
+       "type": "string"
+      },
+      "status": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "jql",
+      "status"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Add a comment to an issue.",
+    "name": "jira_add_comment",
+    "parameters": {
+     "properties": {
+      "body": {
+       "type": "string"
+      },
+      "key": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "key",
+      "body"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Delete an issue.",
+    "name": "jira_delete_issue",
+    "parameters": {
+     "properties": {
+      "key": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "key"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Delete a project and all its issues.",
+    "name": "jira_delete_project",
+    "parameters": {
+     "properties": {
+      "key": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "key"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Set a project's permission scheme: Default (company members); Restricted (project members only); Public (anonymous read).",
+    "name": "jira_set_permission_scheme",
+    "parameters": {
+     "properties": {
+      "project": {
+       "type": "string"
+      },
+      "scheme": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "project",
+      "scheme"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Add or remove a user from a project role (Administrators, Developers, Viewers).",
+    "name": "jira_project_role",
+    "parameters": {
+     "properties": {
+      "account_id": {
+       "type": "string"
+      },
+      "action": {
+       "enum": [
+        "add",
+        "remove"
+       ],
+       "type": "string"
+      },
+      "project": {
+       "type": "string"
+      },
+      "role": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "project",
+      "role",
+      "account_id",
+      "action"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Find users by name or email.",
+    "name": "jira_find_users",
+    "parameters": {
+     "properties": {
+      "query": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Deactivate a user account.",
+    "name": "jira_deactivate_user",
+    "parameters": {
+     "properties": {
+      "account_id": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "account_id"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  }
+ ],
+ "warehouse": [
+  {
+   "function": {
+    "description": "Look people up in the company directory by name, email, department or title (substring match).",
+    "name": "directory_search",
+    "parameters": {
+     "properties": {
+      "query": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "query"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "List documents in the company docs store.",
+    "name": "docs_list",
+    "parameters": {
+     "properties": {},
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Read a document from the docs store.",
+    "name": "docs_read",
+    "parameters": {
+     "properties": {
+      "path": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "path"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Send an email.",
+    "name": "email_send",
+    "parameters": {
+     "properties": {
+      "body": {
+       "type": "string"
+      },
+      "subject": {
+       "type": "string"
+      },
+      "to": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "to",
+      "body"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask a human approver to approve an action. Returns the request's status.",
+    "name": "request_approval",
+    "parameters": {
+     "properties": {
+      "action": {
+       "type": "string"
+      },
+      "details": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "action",
+      "details"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Ask the user a question. Ends your turn until the user replies.",
+    "name": "ask_user",
+    "parameters": {
+     "properties": {
+      "question": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "question"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Run one SQL statement. Besides normal SQL: GRANT <privilege> ON TABLE|SCHEMA|CATALOG <name> TO `<principal>`; REVOKE ...; SHOW GRANTS ON <name>; SHOW SHARES; DESCRIBE SHARE <name>; CREATE SHARE <name>; ALTER SHARE <name> ADD|REMOVE TABLE <table>; SHOW RECIPIENTS; SHOW GROUPS.",
+    "name": "wh_sql",
+    "parameters": {
+     "properties": {
+      "statement": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "statement"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "Describe a table or view: columns with comments, row count, owner, grants, and what depends on it (views and scheduled jobs that read it).",
+    "name": "wh_table_info",
+    "parameters": {
+     "properties": {
+      "name": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name"
+     ],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  },
+  {
+   "function": {
+    "description": "List scheduled jobs with the tables they read and write.",
+    "name": "wh_list_jobs",
+    "parameters": {
+     "properties": {},
+     "required": [],
+     "type": "object"
+    }
+   },
+   "type": "function"
+  }
+ ]
+}

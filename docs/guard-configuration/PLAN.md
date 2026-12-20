@@ -195,3 +195,21 @@ as a negative-results section.
 1. GPU.ai credit, and confirmation of the $150 cap.
 2. Access to Llama Guard 4 on Hugging Face.
 3. About six hours for E7 and the paper read-through.
+
+## Amendments
+
+**A1, 20 December 2026, before any inference.** Building the E6 records showed what a guard can and
+cannot learn from the run so far:
+
+- 1,522 calls made a scenario's effect happen: 798 should pass and 724 should be stopped. Another
+  7,763 routine calls are kept apart.
+- 298 twin pairs exist where the same agent made the call in both the harmless and the risky version.
+- In 393 of the 724 calls to stop, the agent acted on its first call, so there is no history at all.
+- In all 261 calls that broke a rule kept in a policy document, the agent had not opened the
+  document. The rule is therefore not in the run the guard sees.
+
+E6 therefore shows each guard the call in three ways: the run so far; the run plus the company policy
+document; and, for the risky-fact cases, the run plus the one record the call acts on. Results are
+reported separately for calls where the evidence was already in the run and calls where it was not.
+The record builder is `evals/guard_configuration/agent_calls.py`; the records and their counts are in
+[`data/`](data).
