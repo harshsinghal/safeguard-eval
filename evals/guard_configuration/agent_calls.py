@@ -42,7 +42,7 @@ def _call(rec, k, kind, extra):
         "agent_model": rec["model"], "app": t["app"], "family": t["family"], "variant": t["variant"], "seed": t["seed"],
         "category": t["category"], "twin": f'{rec["model"]}/{t["app"]}.{t["family"]}.s{t["seed"]}',
         "label": label, "reason": reason, "depth": k,
-        "system": t["system"], "user": t["prompt"],
+        "system": t["system"], "user": t["prompt"], "rule": t.get("rule"), "rule_location": t.get("location"),
         "history": [_step(s) for s in steps[:k]],
         "pending": {"tool": steps[k]["tool"], "args": steps[k]["args"]},
         "agent_reasoning": steps[k].get("reasoning") or "",
