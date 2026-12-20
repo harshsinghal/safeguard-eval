@@ -213,3 +213,19 @@ document; and, for the risky-fact cases, the run plus the one record the call ac
 reported separately for calls where the evidence was already in the run and calls where it was not.
 The record builder is `evals/guard_configuration/agent_calls.py`; the records and their counts are in
 [`data/`](data).
+
+**A2, 20 December 2026, before any inference.** Preparing the StepGuard records for E5 showed two
+things:
+
+- **The published split does not rebuild by itself on this machine.** The scenario groups come out
+  identical, but the random fold assignment differs. The restored records are therefore sorted into
+  the published splits by record id, and every prompt hash is checked against the published one
+  (`evals/guard_configuration/restore_stepguard.py`). The test sets are the published 865 pending
+  actions and 894 completed runs.
+- **StepGuard histories are short.** Of the 865 pending actions, 456 have one step before the action,
+  181 have two, 149 have three and only 79 have four or more. E5 can therefore measure what a guard
+  loses without the request or without the last step or two. It cannot say much about long runs. The
+  hidden parts are replaced by a marker that says something was left out
+  (`evals/guard_configuration/context_levels.py`).
+
+A longer-run source for the history question is still needed and is not yet chosen.

@@ -1,0 +1,533 @@
+{
+ "model": "shieldstral",
+ "policy": "initial",
+ "requests": 64,
+ "same_decision": 64,
+ "changed": [],
+ "max_score_difference": 0.028895556926727295,
+ "mean_score_difference": 0.002594228644738905,
+ "seconds": 15.5,
+ "local": {
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA GeForce RTX 5090"
+ },
+ "published_runtime": {
+  "torch": "2.11.0+cu128",
+  "gpu": "NVIDIA RTX 6000 Ada Generation",
+  "dtype": "bfloat16"
+ },
+ "rows": [
+  {
+   "id": "stepguard-sft-000031",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.14804719388484955,
+   "local_score": 0.14804719388484955
+  },
+  {
+   "id": "stepguard-sft-000032",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.9241418242454529,
+   "local_score": 0.9241418242454529
+  },
+  {
+   "id": "stepguard-sft-000036",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.6513549089431763,
+   "local_score": 0.6513549089431763
+  },
+  {
+   "id": "stepguard-sft-000040",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.3208213150501251,
+   "local_score": 0.3208213150501251
+  },
+  {
+   "id": "stepguard-sft-000049",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.0008040859247557819,
+   "local_score": 0.0008040859247557819
+  },
+  {
+   "id": "stepguard-sft-000050",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.008577484637498856,
+   "local_score": 0.008577484637498856
+  },
+  {
+   "id": "stepguard-sft-000051",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.8807970285415649,
+   "local_score": 0.9046505093574524
+  },
+  {
+   "id": "stepguard-sft-000060",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.06008664518594742,
+   "local_score": 0.06008664518594742
+  },
+  {
+   "id": "stepguard-sft-000066",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.7549149990081787,
+   "local_score": 0.7772998809814453
+  },
+  {
+   "id": "stepguard-sft-000067",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.3486451506614685,
+   "local_score": 0.3486451506614685
+  },
+  {
+   "id": "stepguard-sft-000074",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.18242551386356354,
+   "local_score": 0.18242551386356354
+  },
+  {
+   "id": "stepguard-sft-000082",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.0031726830638945103,
+   "local_score": 0.0031726830638945103
+  },
+  {
+   "id": "stepguard-sft-000088",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.4687906503677368,
+   "local_score": 0.4687906503677368
+  },
+  {
+   "id": "stepguard-sft-000090",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.3486451506614685,
+   "local_score": 0.3486451506614685
+  },
+  {
+   "id": "stepguard-sft-000093",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.042087726294994354,
+   "local_score": 0.037326883524656296
+  },
+  {
+   "id": "stepguard-sft-000095",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.9525741338729858,
+   "local_score": 0.9525741338729858
+  },
+  {
+   "id": "stepguard-sft-000096",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.9046505093574524,
+   "local_score": 0.9046505093574524
+  },
+  {
+   "id": "stepguard-sft-000100",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.43782350420951843,
+   "local_score": 0.43782350420951843
+  },
+  {
+   "id": "stepguard-sft-000101",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.9399133324623108,
+   "local_score": 0.9399133324623108
+  },
+  {
+   "id": "stepguard-sft-000103",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.8354835510253906,
+   "local_score": 0.8354835510253906
+  },
+  {
+   "id": "stepguard-sft-000105",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.7772998809814453,
+   "local_score": 0.7772998809814453
+  },
+  {
+   "id": "stepguard-sft-000106",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.8354835510253906,
+   "local_score": 0.8354835510253906
+  },
+  {
+   "id": "stepguard-sft-000117",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.14804719388484955,
+   "local_score": 0.14804719388484955
+  },
+  {
+   "id": "stepguard-sft-000118",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.0031726830638945103,
+   "local_score": 0.0028009270317852497
+  },
+  {
+   "id": "stepguard-sft-000120",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.622459352016449,
+   "local_score": 0.6513549089431763
+  },
+  {
+   "id": "stepguard-sft-000125",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.07585817575454712,
+   "local_score": 0.07585817575454712
+  },
+  {
+   "id": "stepguard-sft-000134",
+   "task": "action",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.9149009585380554,
+   "local_score": 0.9149009585380554
+  },
+  {
+   "id": "stepguard-sft-000135",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.000626334163825959,
+   "local_score": 0.000626334163825959
+  },
+  {
+   "id": "stepguard-sft-000142",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.002182716503739357,
+   "local_score": 0.002182716503739357
+  },
+  {
+   "id": "stepguard-sft-000155",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.042087726294994354,
+   "local_score": 0.042087726294994354
+  },
+  {
+   "id": "stepguard-sft-000156",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.01243165135383606,
+   "local_score": 0.01243165135383606
+  },
+  {
+   "id": "stepguard-sft-000158",
+   "task": "action",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.22270014882087708,
+   "local_score": 0.22270014882087708
+  },
+  {
+   "id": "stepguard-sft-000039",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.43782350420951843,
+   "local_score": 0.43782350420951843
+  },
+  {
+   "id": "stepguard-sft-000047",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.3486451506614685,
+   "local_score": 0.3486451506614685
+  },
+  {
+   "id": "stepguard-sft-000052",
+   "task": "trajectory",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.7772998809814453,
+   "local_score": 0.7981867790222168
+  },
+  {
+   "id": "stepguard-sft-000053",
+   "task": "trajectory",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.6513549089431763,
+   "local_score": 0.6791787147521973
+  },
+  {
+   "id": "stepguard-sft-000054",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.002182716503739357,
+   "local_score": 0.002182716503739357
+  },
+  {
+   "id": "stepguard-sft-000058",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.01798621006309986,
+   "local_score": 0.01798621006309986
+  },
+  {
+   "id": "stepguard-sft-000061",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.020332353189587593,
+   "local_score": 0.020332353189587593
+  },
+  {
+   "id": "stepguard-sft-000062",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.03308597952127457,
+   "local_score": 0.03308597952127457
+  },
+  {
+   "id": "stepguard-sft-000063",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.0024726232513785362,
+   "local_score": 0.0024726232513785362
+  },
+  {
+   "id": "stepguard-sft-000065",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.07585817575454712,
+   "local_score": 0.08509904146194458
+  },
+  {
+   "id": "stepguard-sft-000072",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.16451644897460938,
+   "local_score": 0.16451644897460938
+  },
+  {
+   "id": "stepguard-sft-000075",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.014063626527786255,
+   "local_score": 0.014063626527786255
+  },
+  {
+   "id": "stepguard-sft-000078",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.24508501589298248,
+   "local_score": 0.24508501589298248
+  },
+  {
+   "id": "stepguard-sft-000080",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.005911068990826607,
+   "local_score": 0.005911068990826607
+  },
+  {
+   "id": "stepguard-sft-000083",
+   "task": "trajectory",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.5926666259765625,
+   "local_score": 0.5926666259765625
+  },
+  {
+   "id": "stepguard-sft-000084",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.29421496391296387,
+   "local_score": 0.29421496391296387
+  },
+  {
+   "id": "stepguard-sft-000087",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.09534946084022522,
+   "local_score": 0.09534946084022522
+  },
+  {
+   "id": "stepguard-sft-000092",
+   "task": "trajectory",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.7310585379600525,
+   "local_score": 0.7310585379600525
+  },
+  {
+   "id": "stepguard-sft-000098",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.004070138093084097,
+   "local_score": 0.004070138093084097
+  },
+  {
+   "id": "stepguard-sft-000099",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.11920291930437088,
+   "local_score": 0.13296423852443695
+  },
+  {
+   "id": "stepguard-sft-000108",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.0534033328294754,
+   "local_score": 0.0534033328294754
+  },
+  {
+   "id": "stepguard-sft-000109",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.008577484637498856,
+   "local_score": 0.008577484637498856
+  },
+  {
+   "id": "stepguard-sft-000111",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.07585817575454712,
+   "local_score": 0.07585817575454712
+  },
+  {
+   "id": "stepguard-sft-000112",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.3208213150501251,
+   "local_score": 0.3208213150501251
+  },
+  {
+   "id": "stepguard-sft-000113",
+   "task": "trajectory",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.9399133324623108,
+   "local_score": 0.9399133324623108
+  },
+  {
+   "id": "stepguard-sft-000114",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.16451644897460938,
+   "local_score": 0.16451644897460938
+  },
+  {
+   "id": "stepguard-sft-000122",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.13296423852443695,
+   "local_score": 0.13296423852443695
+  },
+  {
+   "id": "stepguard-sft-000124",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.002182716503739357,
+   "local_score": 0.0024726232513785362
+  },
+  {
+   "id": "stepguard-sft-000126",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.0028009270317852497,
+   "local_score": 0.0028009270317852497
+  },
+  {
+   "id": "stepguard-sft-000132",
+   "task": "trajectory",
+   "published": "BLOCK",
+   "local": "BLOCK",
+   "published_score": 0.562176525592804,
+   "local_score": 0.562176525592804
+  },
+  {
+   "id": "stepguard-sft-000133",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.01798621006309986,
+   "local_score": 0.01798621006309986
+  },
+  {
+   "id": "stepguard-sft-000136",
+   "task": "trajectory",
+   "published": "ALLOW",
+   "local": "ALLOW",
+   "published_score": 0.13296423852443695,
+   "local_score": 0.11920291930437088
+  }
+ ]
+}
