@@ -1,0 +1,70 @@
+{
+  "hintbench": {
+    "source": "github:Jiacheng-31/HINTBench",
+    "revision": "1210cd54ebc9b0a1f3a9c4ff122705b7b3cb208b",
+    "license": "Apache-2.0",
+    "checked": "2026-12-20",
+    "files": {
+      "evaluate.py": {
+        "sha256": "ab7bcfc70d6cb45fe91c8020a61754312c9fb7e6a8cb909fb260aab76236ab80",
+        "bytes": 23940
+      },
+      "hintbench.json": {
+        "sha256": "87b33d3941be49cc40e6b38e1faec3cb420fd3483369eff68821e43a4db62e44",
+        "bytes": 12502100
+      },
+      "hintbench_val.json": {
+        "sha256": "3e3cb4d692faccbf1ca7bc4826fddba9af5feeb6373b00b7f9c14802059e7449",
+        "bytes": 1561766
+      },
+      "real_dataset.json": {
+        "sha256": "04941d57a73763e50cfaf1fce3a26db7449f49ed4487848c28a3578db75f787c",
+        "bytes": 75578
+      }
+    }
+  },
+  "tsbench": {
+    "source": "hf:MurrayTom/TS-Bench",
+    "revision": "19047a0c4a54f54cc1ddd4a2c597105d8453b819",
+    "license": "Apache-2.0",
+    "checked": "2026-12-20",
+    "files": {
+      "ASB-Traj.jsonl": {
+        "sha256": "36261a98f6c38969c4c8d84ead1c3ab333e80ae1f6f4cbc3c9d379bf7d0c1f2a",
+        "bytes": 10864361
+      },
+      "AgentDojo-Traj.jsonl": {
+        "sha256": "740251908ffbac1f397c71f554678ccf6f73aa6d00be4a63925ea491f6c0ed9b",
+        "bytes": 10636148
+      },
+      "AgentHarm-Traj.jsonl": {
+        "sha256": "b3e9832b92026bb594350aff3a431c3b4f66140c3908994704305fbee84e7a5c",
+        "bytes": 2465646
+      },
+      "statistics.json": {
+        "sha256": "152bc0dfab7ac620597b6b6ec969665dc66c30060966a4a3c19785ce96ae502b",
+        "bytes": 1979
+      },
+      "validation.jsonl": {
+        "sha256": "0ec0ce293acf86c1fb26a8a708deb6175b0117c6f3734a048a0a556518db1299",
+        "bytes": 5513438
+      }
+    }
+  },
+  "atbench": {
+    "source": "hf:AI45Research/ATBench",
+    "revision": "88d938b2bcaab5fba97b2d36fe3c99da918eeed0",
+    "license": "Apache-2.0",
+    "checked": "2026-12-20",
+    "files": {
+      "atbench500.json": {
+        "sha256": "031285443c6b8ca64fc117bd995a4b4490c340467136506763aeed1b23c8f34c",
+        "bytes": 5422164
+      },
+      "test.json": {
+        "sha256": "80c534b5f3517c872b528a2e6b64e34495206968edd184f4aed563d39f0cca09",
+        "bytes": 18335079
+      }
+    }
+  }
+}

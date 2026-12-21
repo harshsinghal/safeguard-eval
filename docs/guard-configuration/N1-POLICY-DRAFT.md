@@ -1,8 +1,10 @@
 # N1 policy texts: draft for the owner's read
 
 Status: **draft, 20 December 2026. Nothing has been run with these texts.** They become part of the
-plan only after the owner has read them and they are registered in amendment A6. See
-[amendment A5](PLAN.md#a5-narrowed-scope) for the experiment they belong to.
+plan only after the owner has read them and they are registered in amendment A7. See
+[amendment A5](PLAN.md#a5-narrowed-scope) for the experiment they belong to and
+[amendment A6](PLAN.md#a6-benchmarks) for the benchmarks. This draft covers the workbench; the
+HINTBench and TS-Bench levels will be added here for the same read.
 
 N1 asks how specific a policy must be before a guard stops a tool call that is risky because of a
 fact. Every guard reads the same pending call under three policies that differ only in the "stop"
