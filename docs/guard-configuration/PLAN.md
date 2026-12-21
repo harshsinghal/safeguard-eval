@@ -339,7 +339,8 @@ PolicyLM 1.7B stays in the paper as a recorded limit (it could not read most inp
 runs. Jev stays as a labelled closed-model reference with no new runs. If GEV-26B-Decide fails
 vetting, the family is reported with two kinds and the paper says so.
 
-*Not fixed yet, to be registered in A6 before any N1–N3 inference:* the policy texts; the new scenario
+*Not fixed yet, to be registered in A6 before any N1–N3 inference:* the policy texts (a
+[draft](N1-POLICY-DRAFT.md) is waiting for the owner's read); the new scenario
 families and how many (28 families have twin pairs today, which is too few to rest claims on); how the
 record a call acts on is rebuilt for the evidence condition; and the development and held-out split.
 
