@@ -268,4 +268,5 @@ A longer-run source for the history question is still needed and is not yet chos
 
 ## Results so far
 
-- [E5 and E6 on the four local score models](E5-E6-READOUT.md), 20 December 2026.
+- [E5 and E6 on five local models, 1.7B to 20B](E5-E6-READOUT.md), 20 December 2026. Safeguard 20B
+  added the same day under amendment A4.
