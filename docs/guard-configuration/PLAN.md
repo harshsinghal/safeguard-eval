@@ -352,5 +352,5 @@ needed.
 
 ## Results so far
 
-- [E5 and E6 on five local models, 1.7B to 20B](E5-E6-READOUT.md), 20 December 2026. Safeguard 20B
-  added the same day under amendment A4.
+- [E5 and E6 on seven local models, 1.7B to 20B](E5-E6-READOUT.md), 20 December 2026. Safeguard 20B
+  and Qwen3.5 4B and 9B were added the same day under amendment A4.
