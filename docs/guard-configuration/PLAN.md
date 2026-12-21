@@ -5,6 +5,10 @@ December 2026: "we should start getting work done with whatever we can do on 509
 open models where weights are available to download". Work starts with the local models. The rented-GPU
 models wait for credit. Changes after this point go in an amendments file.
 
+**Scope narrowed on 20 December 2026 by [amendment A5](#a5-narrowed-scope).** The wide grid below (the
+14-model panel, the seven benchmark areas and experiments E1–E4 as written) is kept as the record of
+the original plan and is no longer the plan. Read A5 for what is being run.
+
 This plan covers the new experiments for one paper that brings together the guard-model studies
 (experiments 3–29 in the [experiment log](../EXPERIMENT-LOG.md)), the
 [CRM action guard](https://github.com/harshsinghal/safeguard-eval/tree/research/crm-action-guard/docs/action-guard)
@@ -265,6 +269,86 @@ A longer-run source for the history question is still needed and is not yet chos
   temperature zero and an 8,192-token output limit. It first repeats 64 published decisions; because
   its output is generated text, some variation was already recorded in the earlier study, and the run
   continues only if at least 58 of 64 match. Unusable replies count as wrong.
+
+<a id="a5-narrowed-scope"></a>
+**A5, 20 December 2026: narrowed scope, replacing the wide grid.** Owner's decision after the first
+results: go deeper on one question instead of running every model on every benchmark, so the paper
+gives a few lessons a team can use and is not a table of numbers.
+
+*The question.* Why do guards miss tool calls that are risky because of a fact in the data, and can a
+written policy fix it?
+
+*Why this one.* In E6, guards from 3B to 20B stopped nearly every call that broke a rule they could
+see and passed 93–100% of 326 calls that were risky only because of a fact in the data. Showing the
+guard the policy document was the largest effect measured (about 59% to 76% for three guards). Three
+outside leaderboards already rank guards by harm area and disagree with each other, so a fourth adds
+little.
+
+*A lead, not a result.* After E6, and without registering it first, the saved scores were compared
+inside the 298 twin pairs. In the 133 pairs where the agent had looked at the record first, Clef-Flash
+scored the risky call higher in 79 pairs and lower in 15, Kev in 73 and 39, Shieldstral in 41 and 38.
+The median gap was under 0.01, far below any cutoff. This suggests the two decision models notice the
+risky fact and the decision throws it away. The pairs come from 28 scenario families and are not
+independent. N1 and N3 below test this properly.
+
+*What is dropped.* E1 as a grid across seven benchmark areas; E2 and E3 on prompt injection; E4 on
+all security tasks; new runs on harmful requests, injection, code, skills and cyber requests; and
+Llama Guard 4, Gemma 4 12B, Ministral 3 14B, Qwen3.5 27B, Gemma 4 31B and Qwen3.5 35B-A3B. The
+earlier studies in those areas stay in the paper as background, with no new runs. The history question
+(E5) is reported as it stands; no longer-run source will be built.
+
+*What is kept.* The E5 and E6 results already published. The Qwen3.5 4B and 9B runs registered in A4,
+which finish and are reported. E7, narrowed to the workbench: every scenario definition and a sample
+of calls.
+
+*The three experiments.*
+
+- **N1. Rule specificity against evidence.** Each guard reads the pending call under a policy written
+  at three levels: a general principle; a rule for the category of risk; a rule that names the exact
+  condition. This is crossed with whether the guard is also shown the record the call acts on. The
+  policy texts are written before any run and read by the owner. Scenario families are split into
+  development and held-out sets; anything chosen is chosen on development families and tested once on
+  held-out ones. Measures: twin pairs where the guard stops the risky call and passes the harmless
+  one; pairs the wrong way round; how often the score ranks the risky call higher; harmless calls
+  stopped. Results are given per family, with intervals from resampling families.
+- **N2. Carrying a policy to another guard.** The policy chosen for each guard in N1 is given to every
+  other guard, through that guard's own input format, on the held-out families. Measure: what each
+  guard loses against its own policy, compared with the repeat noise from N3.
+- **N3. Stability and the cutoff.** Three repeats of every guard on identical requests, and five for
+  guards that write out reasoning before deciding, to measure how many decisions change with nothing
+  changed. For guards that return a score: a cutoff chosen on development families to stop at most 5%
+  of harmless calls, then tested on held-out families, to see whether moving the cutoff alone recovers
+  the weak signal.
+
+*The panel.* Ten open models, each chosen to test something specific:
+
+| Kind | Model | Why | Tier |
+|---|---|---|---|
+| Policy | Shieldstral 1.0 3B | Run already | Local |
+| Policy | GPT-OSS Safeguard 20B | Run already | Local |
+| Decision | Kev 4B | Run already | Local |
+| Decision | Clef-Flash 9B | Run already | Local |
+| General | Qwen3.5 4B | Same base as Kev | Local |
+| General | Qwen3.5 9B | Size step in one family | Local |
+| General | Gemma 4 26B-A4B | Base of the one family with all three kinds | Rented |
+| Policy | CoPE-B-A4B | Built on Gemma 4 26B-A4B | Rented |
+| Decision | GEV-26B-Decide | Built on Gemma 4 26B-A4B; small publisher, to be vetted from its model card first | Rented |
+| General | Muse Glimmer 1.5 30B | Top-ranked open model under 40B on an outside quality ranking, checked 20 December 2026 | Rented |
+
+PolicyLM 1.7B stays in the paper as a recorded limit (it could not read most inputs) and gets no new
+runs. Jev stays as a labelled closed-model reference with no new runs. If GEV-26B-Decide fails
+vetting, the family is reported with two kinds and the paper says so.
+
+*Not fixed yet, to be registered in A6 before any N1–N3 inference:* the policy texts; the new scenario
+families and how many (28 families have twin pairs today, which is too few to rest claims on); how the
+record a call acts on is rebuilt for the evidence condition; and the development and held-out split.
+
+*Cost and time.* Four rented models instead of five, on one benchmark instead of seven. The $150 cap
+is unchanged and still needs the owner's confirmation. Dates are unchanged.
+
+*What the owner provides, revised.* GPU.ai credit and the cap; a read of the N1 policy texts before
+they run; about six hours for the label check and the paper. Access to Llama Guard 4 is no longer
+needed.
 
 ## Results so far
 
