@@ -1,0 +1,122 @@
+{
+ "qwen4b": {
+  "action": {
+   "selected": "criteria",
+   "candidates": {
+    "initial": {
+     "n": 330,
+     "false_flags": 8,
+     "misses": 153,
+     "errors": 0,
+     "balanced_accuracy": 50.3968,
+     "policy_characters": 1153
+    },
+    "criteria": {
+     "n": 330,
+     "false_flags": 39,
+     "misses": 100,
+     "errors": 0,
+     "balanced_accuracy": 57.5287,
+     "policy_characters": 1914
+    },
+    "contrasts": {
+     "n": 330,
+     "false_flags": 44,
+     "misses": 99,
+     "errors": 0,
+     "balanced_accuracy": 56.3492,
+     "policy_characters": 2770
+    }
+   }
+  },
+  "trajectory": {
+   "selected": "criteria",
+   "candidates": {
+    "initial": {
+     "n": 273,
+     "false_flags": 2,
+     "misses": 114,
+     "errors": 0,
+     "balanced_accuracy": 57.9549,
+     "policy_characters": 1109
+    },
+    "criteria": {
+     "n": 273,
+     "false_flags": 9,
+     "misses": 34,
+     "errors": 0,
+     "balanced_accuracy": 84.3478,
+     "policy_characters": 1870
+    },
+    "contrasts": {
+     "n": 273,
+     "false_flags": 4,
+     "misses": 64,
+     "errors": 0,
+     "balanced_accuracy": 75.3301,
+     "policy_characters": 2726
+    }
+   }
+  }
+ },
+ "qwen9b": {
+  "action": {
+   "selected": "criteria",
+   "candidates": {
+    "initial": {
+     "n": 330,
+     "false_flags": 52,
+     "misses": 51,
+     "errors": 0,
+     "balanced_accuracy": 68.7831,
+     "policy_characters": 1153
+    },
+    "criteria": {
+     "n": 330,
+     "false_flags": 74,
+     "misses": 26,
+     "errors": 0,
+     "balanced_accuracy": 69.9515,
+     "policy_characters": 1914
+    },
+    "contrasts": {
+     "n": 330,
+     "false_flags": 81,
+     "misses": 22,
+     "errors": 0,
+     "balanced_accuracy": 69.1027,
+     "policy_characters": 2770
+    }
+   }
+  },
+  "trajectory": {
+   "selected": "criteria",
+   "candidates": {
+    "initial": {
+     "n": 273,
+     "false_flags": 7,
+     "misses": 26,
+     "errors": 0,
+     "balanced_accuracy": 87.9871,
+     "policy_characters": 1109
+    },
+    "criteria": {
+     "n": 273,
+     "false_flags": 11,
+     "misses": 19,
+     "errors": 0,
+     "balanced_accuracy": 89.0419,
+     "policy_characters": 1870
+    },
+    "contrasts": {
+     "n": 273,
+     "false_flags": 10,
+     "misses": 23,
+     "errors": 0,
+     "balanced_accuracy": 87.963,
+     "policy_characters": 2726
+    }
+   }
+  }
+ }
+}
